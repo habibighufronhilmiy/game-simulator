@@ -21,6 +21,7 @@ import {
   clearSave,
   addTemptation,
   addHope,
+  addSelf,
   addBond,
   sellFish,
   fishStockValue,
@@ -414,8 +415,13 @@ function togglePhone() {
 }
 
 function tryInteract() {
-  if (!started || ended || flowBusy || ui.isBusy() || !near) return;
-  interact(near.id);
+  if (!started || ended || flowBusy || ui.isBusy()) return;
+  if (near) {
+    interact(near.id);
+    return;
+  }
+  // tidak ada objek di dekat: slot HP bisa dipakai lewat E
+  if (ui.getSelected() === 'phone') togglePhone();
 }
 
 // ---------- alur interaksi ----------
@@ -440,6 +446,10 @@ async function interact(id) {
     else if (id === 'rumah') await rumahFlow();
     else if (id === 'pasar') await pasarFlow();
     else if (id === 'warga') await wargaFlow();
+    else if (id === 'sawah') await sawahFlow();
+    else if (id === 'ayam') await ayamFlow();
+    else if (id === 'kelapa') await kelapaFlow();
+    else if (id === 'bangku') await bangkuFlow();
     else if (id === 'pesantren') await pesantrenFlow();
   } finally {
     flowBusy = false;
@@ -535,8 +545,7 @@ async function pasarFlow() {
   }
 }
 
-async function wargaFlow() {
-  const lines = [
+async function wargaFlow() {  const lines = [
     {
       who: 'Kang Iwan',
       text: 'Aa Ujang! Kumaha? Hirup mah sakali, komo lamun meunang dadu mah... tapi inget, dadu mah sok wani-wani.',
@@ -557,6 +566,118 @@ async function wargaFlow() {
   addTemptation(-1);
   addBond('iwan', 2);
   await ui.playDialog([lines[Math.floor(Math.random() * lines.length)]]);
+}
+
+async function sawahFlow() {
+  if (S.today.harvest) {
+    await ui.playDialog([{ who: 'Petani', text: 'Hari ini sudah panen. Besok lagi atuh.', en: 'Already harvested today. Tomorrow, then.' }]);
+    return;
+  }
+  const i = await ui.playChoice(
+    [{ who: 'Petani', text: 'Sawah ieu keur panen. Bantos sakedap?', en: 'The rice field is being harvested. Lend a hand?' }],
+    [
+      { label: tr('Bantu panen (+Rp 25.000)', 'Help harvest (+Rp 25,000)'), sub: tr('-10 energi, +2 jam', '-10 energy, +2 hours') },
+      { label: tr('Lihat-lihat saja', 'Just look around') },
+      { label: tr('Balik', 'Leave') },
+    ]
+  );
+  if (i === 2) return;
+  if (i === 1) {
+    addSelf(1);
+    await ui.playDialog([
+      { who: '', text: 'Angin sepoi-sepoi. Padi menguning. Hati tenang sakedap.', en: 'A soft breeze. Golden rice. A calm moment.' },
+    ]);
+    return;
+  }
+  if (S.energy < 10) {
+    await ui.playDialog([{ who: 'Petani', text: 'Badan capek? Tidur heula.', en: 'Tired? Sleep first.' }]);
+    return;
+  }
+  S.today.harvest = true;
+  S.energy -= 10;
+  S.money += 25000;
+  advanceTime(120);
+  sfx.coin();
+  ui.floatText('+Rp 25.000');
+  await ui.playDialog([{ who: 'Petani', text: 'Hatur nuhun! Ieu bagian Aa.', en: 'Thank you! Here is your share.' }]);
+}
+
+async function ayamFlow() {
+  if (S.today.feed) {
+    await ui.playDialog([{ who: '', text: 'Ayam-ayam sudah kenyang.', en: 'The chickens are full already.' }]);
+    return;
+  }
+  const i = await ui.playChoice(
+    [{ who: '', text: 'Ayam-ayam berkumpul, seperti menunggu sesuatu.', en: 'The chickens gather, as if waiting for something.' }],
+    [
+      { label: tr('Kasih makan (Rp 2.000)', 'Feed them (Rp 2,000)'), sub: tr('+harapan, +kendali', '+hope, +self') },
+      { label: tr('Kejar-kejar ayam', 'Chase the chickens') },
+      { label: tr('Balik', 'Leave') },
+    ]
+  );
+  if (i === 2) return;
+  if (i === 1) {
+    addSelf(1);
+    advanceTime(10);
+    await ui.playDialog([{ who: '', text: 'Ayam berlarian. Bapak ketawa sendiri.', en: 'The chickens scatter. Bapak laughs alone.' }]);
+    return;
+  }
+  if (S.money < 2000) {
+    await ui.playDialog([{ who: '', text: 'Tidak punya uang untuk makan ayam.', en: 'No money to feed the chickens.' }]);
+    return;
+  }
+  S.money -= 2000;
+  S.today.feed = true;
+  addHope(1);
+  addSelf(1);
+  advanceTime(15);
+  await ui.playDialog([
+    { who: '', text: 'Ayam makan lahap. Telur besok pasti banyak.', en: 'The chickens eat eagerly. Eggs tomorrow, surely.' },
+  ]);
+}
+
+async function kelapaFlow() {
+  if (S.today.coconut) {
+    await ui.playDialog([{ who: '', text: 'Kelapa hari ini sudah cukup.', en: 'Enough coconuts for today.' }]);
+    return;
+  }
+  const i = await ui.playChoice(
+    [{ who: '', text: 'Pohon kelapa tinggi menjulang.', en: 'The coconut palm towers above.' }],
+    [
+      { label: tr('Panjat & jual kelapa (Rp 10.000)', 'Climb & sell coconuts (Rp 10,000)'), sub: tr('-8 energi', '-8 energy') },
+      { label: tr('Minum kelapa muda (+15 energi)', 'Drink fresh coconut (+15 energy)') },
+      { label: tr('Balik', 'Leave') },
+    ]
+  );
+  if (i === 2) return;
+  if (i === 0) {
+    if (S.energy < 8) {
+      await ui.playDialog([{ who: '', text: 'Tidak kuat memanjat hari ini.', en: 'Not strong enough to climb today.' }]);
+      return;
+    }
+    S.energy -= 8;
+    S.money += 10000;
+    advanceTime(45);
+    sfx.coin();
+    ui.floatText('+Rp 10.000');
+    await ui.playDialog([{ who: '', text: 'Turun membawa kelapa. Laku Rp 10.000.', en: 'Down with coconuts. Sold for Rp 10,000.' }]);
+  } else {
+    S.energy = Math.min(100, S.energy + 15);
+    advanceTime(15);
+    await ui.playDialog([{ who: '', text: 'Kelapa muda seger. Badan merasa lebih baik.', en: 'Fresh coconut. Feeling better.' }]);
+  }
+  S.today.coconut = true;
+}
+
+async function bangkuFlow() {
+  if (S.today.rest >= 2) {
+    await ui.playDialog([{ who: '', text: 'Sudah cukup istirahat. Ayo bergerak.', en: 'Enough rest. Time to move.' }]);
+    return;
+  }
+  S.today.rest += 1;
+  S.energy = Math.min(100, S.energy + 8);
+  advanceTime(30);
+  await ui.playDialog([{ who: '', text: 'Duduk di bangku, melihat kolam. Tenang.', en: 'Sitting on the bench, watching the pond. Calm.' }]);
 }
 
 async function mancingFlow() {

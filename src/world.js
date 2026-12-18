@@ -614,9 +614,9 @@ export function buildWorld(scene) {
   const kucing = cat(scene, 11.4, -8.6);
   swayify(kucing.tail, 0.15, 2.2, 'z');
   for (const [cx, cz, white] of [
-    [-12, 2, true],
-    [-10.5, -1.5, false],
-    [6, -4, true],
+    [-24, 5, true],
+    [-22.5, 7, false],
+    [-25, 8, true],
   ]) {
     const ayam = chicken(scene, cx, cz, white);
     swayify(ayam.head, 0.25, 2.4, 'x');
@@ -647,6 +647,19 @@ export function buildWorld(scene) {
       colliders.push({ x: fx + Math.cos(ry) * t, z: fz - Math.sin(ry) * t, r: 0.45 });
     }
   }
+
+  // pohon kelapa khusus (bisa dipanjat)
+  palm(scene, -26, -14, 1.1);
+  colliders.push({ x: -26, z: -14, r: 0.9 });
+
+  // bangku kolam
+  const bench = new THREE.Group();
+  box(bench, 2, 0.12, 0.5, M.wood, 0, 0.45, 0);
+  box(bench, 0.12, 0.45, 0.5, M.wood, -0.9, 0.22, 0);
+  box(bench, 0.12, 0.45, 0.5, M.wood, 0.9, 0.22, 0);
+  bench.position.set(16.5, 0, 13);
+  bench.rotation.y = -0.5;
+  scene.add(bench);
 
   let seed = 42;
   const rnd = () => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296);
@@ -718,6 +731,10 @@ export function buildWorld(scene) {
     { id: 'rumah', label: 'Rumah (Tidur)', labelEn: 'House (Sleep)', x: -16, z: -2.8, r: 3 },
     { id: 'pasar', label: 'Pasar', labelEn: 'Market', x: -16, z: 18, r: 3 },
     { id: 'warga', label: 'Ngobrol', labelEn: 'Chat', x: -11, z: 17.5, r: 2.5 },
+    { id: 'sawah', label: 'Sawah', labelEn: 'Rice Field', x: -28, z: 18, r: 3 },
+    { id: 'ayam', label: 'Ayam', labelEn: 'Chickens', x: -24, z: 8.5, r: 2.5 },
+    { id: 'kelapa', label: 'Pohon Kelapa', labelEn: 'Coconut Tree', x: -26, z: -12, r: 2.5 },
+    { id: 'bangku', label: 'Bangku Kolam', labelEn: 'Pond Bench', x: 16, z: 14, r: 2 },
     { id: 'pesantren', label: 'Pesantren', labelEn: 'Pesantren', x: 0, z: -23, r: 3 },
   ];
   for (const it of interactables) {

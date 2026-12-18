@@ -173,6 +173,11 @@ function renderHelp() {
     <div class="help-item"><b>⚡ ${tr('Energi', 'Energy')}</b><span>${tr('Untuk mancing dan kerja. Tidur mengisi, kopi menambah.', 'For fishing and work. Sleep refills, coffee adds.')}</span></div>
     <div class="shop-section">${tr('Kontrol', 'Controls')}</div>
     <p class="legal-note">WASD / panah: ${tr('jalan', 'move')} · mouse: ${tr('lihat', 'look')} · E: ${tr('interaksi', 'interact')} · P: HP · 1-4: hotbar · Esc: ${tr('jeda', 'pause')}</p>
+    <div class="shop-section">${tr('Objek di dunia', 'World objects')}</div>
+    <p class="legal-note">${tr(
+      'Dekati lalu tekan E: kolam, warung, rumah, pasar, pesantren, sawah, ayam, pohon kelapa, bangku. Slot HP (1) bisa dipakai lewat E kalau tidak ada objek.',
+      'Get close and press E: pond, warung, house, market, pesantren, rice field, chickens, coconut tree, bench. The phone slot (1) works with E when nothing is nearby.'
+    )}</p>
     <div class="shop-section">${tr('Tips', 'Tips')}</div>
     <p class="legal-note">${tr(
       'Kerja pasar sekali sehari. Jual ikan di pasar (harga naik-turun). Kopi Rp 10.000 menambah energi. Tidur sebelum jam 22:00 menghindari penalti energi.',
