@@ -37,9 +37,14 @@ Di HP: joystick kiri bawah untuk jalan, geser layar untuk melihat sekeliling, to
 - HP dengan 5 aplikasi: Chat, Toko, Judi Online, Bank (pinjol), Jurnal.
 - Hotbar 1–4 (HP, pancing, kopi, uang) yang benar-benar tampil di tangan.
 - Aktivitas: mancing (mini-game 2 fase: timing + tarik ikan), judi dadu & slot, kopi, kerja harian di pasar, tidur.
-- Ekonomi: uang, energi, hubungan dengan Teteh, utang pinjol, kiriman TKI tiap 7 hari.
-- Jam dunia berjalan sendiri (3 menit game per detik), pencahayaan pagi–siang–sore–malam.
-- 20+ event cerita + pilihan, tutorial hari pertama, hint harian, 5 ending, koleksi ikan, skill mancing.
+- Tiga meter hubungan: kepercayaan Teteh, harapan Dul, kendali diri Bapak.
+- Meter godaan judi: menang menaikkan lebih banyak daripada kalah; mancing/kerja menurunkannya.
+- Ekonomi bertekanan: biaya harian (makan, listrik, kitab Dul), kemungkinan pinjol dengan plafon.
+- Rekap harian setelah tidur (pemasukan, pengeluaran, perubahan meter, pesan Teteh).
+- Energi dengan konsekuensi: begadang mengurangi energi besok dan memperkecil zona mancing.
+- Tujuan harian (3 per hari) dengan kompas penunjuk arah dan hadiah uang.
+- Kesulitan: Santai, Normal, Pinjol Ganas.
+- 20+ event cerita + pilihan, tutorial hari pertama, 8 ending + epilog, koleksi ikan, skill mancing, New Game+ (skill & koleksi terbawa).
 - Musik latar & ambience prosedural (WebAudio), efek suara, getar kamera, angka uang melayang.
 - Menu jeda (Esc): sensitivitas, kualitas grafis, bahasa (ID/EN), volume musik & efek, teks besar, kurangi gerakan, ekspor/impor save, kembali ke menu.
 - Dua bahasa: Indonesia dan Inggris (teks cerita & UI).
@@ -64,6 +69,7 @@ Lihat [`docs/PLAYSTORE.md`](docs/PLAYSTORE.md) (langkah build AAB) dan [`PRIVACY
 
 ```powershell
 npm test        # tes unit logika game (Vitest)
+npm run simulate  # 10.000 run bot per gaya main, cetak sebaran ending
 ```
 
 CI di GitHub Actions menjalankan tes + build otomatis (`.github/workflows/ci.yml`).
@@ -93,6 +99,8 @@ tests/
   state.test.js
   i18n.test.js
   browser.smoke.mjs
+scripts/
+  simulate.mjs
 docs/
   PLAYSTORE.md
   AUDIT-V2.md

@@ -1,5 +1,5 @@
 import { chatMessages, SHOP, SLOT_SYMBOLS, fmt, FISH } from './data.js';
-import { S, buyItem, buyPancingan, borrow, payDebt, fmtClock, LOAN_CAP } from './state.js';
+import { S, buyItem, buyPancingan, borrow, payDebt, fmtClock, LOAN_CAP, addTemptation } from './state.js';
 import { updateHUD, toast, floatText } from './hud.js';
 import { sfx } from './audio.js';
 import { tr } from './i18n.js';
@@ -48,6 +48,7 @@ export function isPhoneOpen() {
 
 export function openPhone(tab = 'chat') {
   layer.classList.add('open');
+  S.today.phone = true;
   sfx.open();
   render(tab);
 }
@@ -253,6 +254,7 @@ async function spinSlot(bet) {
   if (result[0] === result[1] && result[1] === result[2]) payout = bet * 5;
   else if (result[0] === result[1] || result[1] === result[2] || result[0] === result[2]) payout = Math.round(bet * 1.5);
   S.money += payout;
+  addTemptation(payout ? 12 : 6);
   if (payout) sfx.coin();
   else sfx.lose();
   if (payout) floatText(`+Rp ${fmt(payout)}`);

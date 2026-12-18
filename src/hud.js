@@ -22,6 +22,9 @@ export function selectSlot(name) {
 let els;
 let promptEl;
 let toastEl;
+let compassEl;
+let compassArrow;
+let compassLabel;
 const last = {};
 
 export function initHUD(app, handlers = {}) {
@@ -32,7 +35,8 @@ export function initHUD(app, handlers = {}) {
     <div class="chip" id="hud-clock">🕐 06:00</div>
     <div class="chip money" id="hud-money">💰 Rp 150.000</div>
     <div class="chip" id="hud-energy">⚡ <span class="energy"><i></i></span></div>
-    <div class="chip" id="hud-rel">❤️ 70</div>
+    <div class="chip" id="hud-rel">❤️ 70 · 🎓 70 · 🧠 60</div>
+    <div class="chip" id="hud-temp">🎲 0</div>
     <button class="chip pause" id="hud-pause" title="Jeda">⏸</button>
   `;
   app.appendChild(hud);
@@ -42,6 +46,7 @@ export function initHUD(app, handlers = {}) {
     money: hud.querySelector('#hud-money'),
     energy: hud.querySelector('#hud-energy .energy i'),
     rel: hud.querySelector('#hud-rel'),
+    temp: hud.querySelector('#hud-temp'),
   };
   hud.querySelector('#hud-pause').title = tr('Jeda', 'Pause');
   hud.querySelector('#hud-pause').addEventListener('click', () => handlers.onPause?.());
@@ -53,6 +58,14 @@ export function initHUD(app, handlers = {}) {
   toastEl = document.createElement('div');
   toastEl.id = 'toast';
   app.appendChild(toastEl);
+
+  compassEl = document.createElement('div');
+  compassEl.id = 'compass';
+  compassEl.style.display = 'none';
+  compassEl.innerHTML = '<span class="arrow">➤</span><span class="label"></span>';
+  app.appendChild(compassEl);
+  compassArrow = compassEl.querySelector('.arrow');
+  compassLabel = compassEl.querySelector('.label');
 
   const controls = document.createElement('div');
   controls.id = 'touch-controls';
@@ -89,7 +102,13 @@ export function updateHUD() {
   setText('day', els.day, `📅 ${tr('Hari', 'Day')} ${S.day}`);
   setText('clock', els.clock, `🕐 ${fmtClock()}`);
   setText('money', els.money, `💰 Rp ${fmt(S.money)}`);
-  setText('rel', els.rel, `❤️ ${Math.round(S.relationship)}`);
+  setText('rel', els.rel, `❤️ ${Math.round(S.trust)} · 🎓 ${Math.round(S.hope)} · 🧠 ${Math.round(S.self)}`);
+  setText('temp', els.temp, `🎲 ${Math.round(S.temptation)}`);
+  const danger = S.temptation >= 70;
+  if (last.tempDanger !== danger) {
+    last.tempDanger = danger;
+    els.temp.classList.toggle('danger', danger);
+  }
   const energy = `${Math.max(0, Math.min(100, Math.round(S.energy)))}%`;
   if (last.energy !== energy) {
     last.energy = energy;
@@ -100,6 +119,21 @@ export function updateHUD() {
 export function setPrompt(text) {
   promptEl.textContent = text || '';
   promptEl.style.display = text ? 'block' : 'none';
+}
+
+// Kompas tujuan harian: panah menunjuk arah target relatif ke pandangan.
+export function updateCompass(angleRad, label) {
+  if (!compassEl) return;
+  if (!label) {
+    if (compassEl.style.display !== 'none') compassEl.style.display = 'none';
+    return;
+  }
+  if (compassEl.style.display === 'none') compassEl.style.display = 'flex';
+  if (last.compassLabel !== label) {
+    last.compassLabel = label;
+    compassLabel.textContent = label;
+  }
+  compassArrow.style.transform = `rotate(${angleRad}rad)`;
 }
 
 export function toast(msg) {

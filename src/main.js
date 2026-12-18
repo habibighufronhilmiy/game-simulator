@@ -20,6 +20,10 @@ import {
   normalizeSave,
   SAVE_KEY,
   clearSave,
+  addTemptation,
+  completeGoal,
+  goalDone,
+  rollGoals,
 } from './state.js';
 import { EVENTS, fmt } from './data.js';
 import * as ui from './ui.js';
@@ -404,6 +408,7 @@ async function pasarFlow() {
     S.jobToday = true;
     S.energy -= 15;
     S.money += 40000;
+    addTemptation(-8);
     advanceTime(120);
     sfx.coin();
     ui.floatText('+Rp 40.000');
@@ -431,6 +436,8 @@ async function wargaFlow() {
       en: 'How many juz has Dul memorized now? A child who is loved grows up good.',
     },
   ];
+  S.today.talk = true;
+  addTemptation(-1);
   await ui.playDialog([lines[Math.floor(Math.random() * lines.length)]]);
 }
 
@@ -453,6 +460,8 @@ async function mancingFlow() {
     S.money += value;
     S.collection[fish.name] = (S.collection[fish.name] || 0) + 1;
     S.skill.fishing = (S.skill.fishing || 0) + 1;
+    S.today.casts += 1;
+    addTemptation(-4);
     sfx.coin();
     ui.floatText(`+Rp ${fmt(value)}`);
     shake(0.6);
@@ -464,6 +473,7 @@ async function mancingFlow() {
       },
     ]);
   } else {
+    addTemptation(1);
     await ui.playDialog([
       {
         who: '',
@@ -492,6 +502,8 @@ async function warungFlow() {
       }
       S.money -= 10000;
       S.energy = Math.min(100, S.energy + 20);
+      S.today.coffee = true;
+      addTemptation(-2);
       await ui.playDialog([
         {
           who: 'Mang Ocit',
@@ -500,6 +512,8 @@ async function warungFlow() {
         },
       ]);
     } else if (i === 2) {
+      S.today.talk = true;
+      addTemptation(-2);
       const lines = [
         {
           who: 'Mang Ocit',
@@ -567,6 +581,7 @@ async function daduFlow() {
   const payout = exact !== null ? bet * 5 : Math.round(bet * 1.8);
   S.money -= bet;
   if (win) S.money += payout;
+  addTemptation(win ? 12 : 6);
   advanceTime(20);
   if (win) {
     sfx.coin();
@@ -597,7 +612,8 @@ async function rumahFlow() {
     ]
   );
   if (i === 0) {
-    sleep();
+    const report = sleep();
+    await ui.showRecap(report);
     ui.toast(tr(`Hari ${S.day} dimulai.`, `Day ${S.day} begins.`));
     if (S.day > MAX_DAY) return;
     await ui.playDialog([
@@ -628,13 +644,29 @@ async function playEvent(ev) {
     if (ev.effect) applyEffect(ev.effect);
     return;
   }
+  const available = ev.choices.filter((c) => !c.cond || c.cond(S));
   const idx = await ui.playChoice(
     lines,
-    (ev.choices.filter((c) => !c.cond || c.cond(S))).map((c) => ({ label: c.label, en: c.labelEn }))
+    available.map((c) => ({ label: c.label, en: c.labelEn }))
   );
-  const choice = (ev.choices.filter((c) => !c.cond || c.cond(S)))[idx];
+  const choice = available[idx];
   if (!choice) return;
+  const before = { money: S.money, trust: S.trust, hope: S.hope, self: S.self, temptation: S.temptation, debt: S.debt };
   applyEffect(choice.effect);
+  // ikon dampak pilihan supaya sebab-akibat terbaca
+  const d = (now, was) => Math.round(now - was);
+  const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
+  const parts = [];
+  if (d(S.money, before.money)) {
+    const v = d(S.money, before.money);
+    parts.push(`💰 ${v > 0 ? '+' : '−'}Rp ${fmt(Math.abs(v))}`);
+  }
+  if (d(S.trust, before.trust)) parts.push(`❤️ ${signed(d(S.trust, before.trust))}`);
+  if (d(S.hope, before.hope)) parts.push(`🎓 ${signed(d(S.hope, before.hope))}`);
+  if (d(S.self, before.self)) parts.push(`🧠 ${signed(d(S.self, before.self))}`);
+  if (d(S.temptation, before.temptation)) parts.push(`🎲 ${signed(d(S.temptation, before.temptation))}`);
+  if (d(S.debt, before.debt)) parts.push(`💸 ${signed(d(S.debt, before.debt))}`);
+  ui.showImpact(parts);
   // ditandai setelah efek: kalau tab ditutup saat dialog susulan, efek tidak bisa dobel
   if (!S.seenEvents.includes(ev.id)) S.seenEvents.push(ev.id);
   save();
@@ -663,17 +695,24 @@ function finish(ending) {
   ui.setPrompt(null);
   // save utama DAN cadangan dihapus: game tamat tidak boleh dilanjutkan lagi
   clearSave();
-  ui.showEnding(ending, () => startGame(false));
+  ui.showEnding(ending, () => startGame(false, S.difficulty, true));
 }
 
 // ---------- mulai ----------
 
-function startGame(continueSave) {
+function startGame(continueSave, difficulty = 'normal', keepMeta = false) {
+  // NG+: bawa skill & koleksi dari run sebelumnya
+  const meta = keepMeta ? { skill: { ...S.skill }, collection: { ...S.collection } } : null;
   if (continueSave) {
-    if (!load()) newGame();
+    if (!load()) newGame(difficulty);
   } else {
-    newGame();
+    newGame(difficulty);
   }
+  if (meta) {
+    S.skill = meta.skill;
+    S.collection = meta.collection;
+  }
+  if (!S.goals.length) rollGoals();
   started = true;
   ended = false;
   yaw = S.player.yaw;
@@ -719,10 +758,10 @@ function updateNear() {
   ui.setPrompt(near ? `E · ${tr(near.label, near.labelEn)}` : null);
 }
 
-function updateHint() {
-  let hint = '';
+function updateHint() {  let hint = '';
   if (started && !ended) {
-    if (S.relationship <= 20) hint = tr('Teteh hampir menyerah — perbaiki hubungan', 'Teteh is almost giving up — mend the relationship');
+    if (S.temptation >= 70) hint = tr('Godaan judi tinggi! Mancing atau kerja dulu', 'Gambling urge is high! Fish or work first');
+    else if (S.trust <= 20) hint = tr('Teteh hampir menyerah — perbaiki hubungan', 'Teteh is almost giving up — mend the relationship');
     else if (S.debt - S.money >= 400000) hint = tr('Utang hampir menghancurkan keluarga!', 'Debt is about to destroy the family!');
     else if (S.energy < 20) hint = tr('Bapak lelah: tidur di rumah atau nyetel kopi di warung', 'Bapak is tired: sleep at home or get coffee at the stall');
     else if (S.clock >= 22 * 60) hint = tr('Hari hampir malam — tidur di rumah', 'It is getting late — sleep at home');
@@ -730,6 +769,40 @@ function updateHint() {
     else if (S.day === 1) hint = tr('Coba mancing di kolam 🎣', 'Try fishing at the pond 🎣');
   }
   ui.setHint(hint);
+}
+
+function updateCompassHUD() {
+  if (!started || ended || ui.isBusy()) {
+    ui.updateCompass(0, null);
+    return;
+  }
+  const g = S.goals.find((g) => !g.done && g.x !== undefined);
+  if (!g) {
+    ui.updateCompass(0, null);
+    return;
+  }
+  const dx = g.x - player.position.x;
+  const dz = g.z - player.position.z;
+  const fwdX = -Math.sin(yaw);
+  const fwdZ = -Math.cos(yaw);
+  const rightX = Math.cos(yaw);
+  const rightZ = -Math.sin(yaw);
+  const angle = Math.atan2(dx * rightX + dz * rightZ, dx * fwdX + dz * fwdZ);
+  ui.updateCompass(angle, `🎯 ${tr(g.text, g.textEn)}`);
+}
+
+function updateGoals() {
+  if (!started || ended || ui.isBusy()) return;
+  for (const g of S.goals) {
+    if (g.done || g.id === 'sleep22') continue;
+    if (goalDone(g.id)) {
+      const done = completeGoal(g.id);
+      if (done) {
+        ui.toast(`🎯 ${tr(done.text, done.textEn)} +Rp 10.000`);
+        sfx.coin();
+      }
+    }
+  }
 }
 
 function animate() {
@@ -815,6 +888,8 @@ function animate() {
 
   updateNear();
   updateHint();
+  updateGoals();
+  updateCompassHUD();
 
   // barang yang dipegang di tangan orang pertama
   const held = ui.isFishingOpen() ? 'rod' : ui.getSelected();

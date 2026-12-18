@@ -75,11 +75,15 @@ describe('ekonomi', () => {
     expect(S.debtDueDay).toBe(8);
   });
 
-  it('relationship dibatasi 0..100', () => {
-    applyEffect({ rel: 999 });
-    expect(S.relationship).toBe(100);
-    applyEffect({ rel: -999 });
-    expect(S.relationship).toBe(0);
+  it('tiga meter hubungan dibatasi 0..100', () => {
+    applyEffect({ rel: 999, hope: 999, self: 999 });
+    expect(S.trust).toBe(100);
+    expect(S.hope).toBe(100);
+    expect(S.self).toBe(100);
+    applyEffect({ rel: -999, hope: -999, self: -999 });
+    expect(S.trust).toBe(0);
+    expect(S.hope).toBe(0);
+    expect(S.self).toBe(0);
   });
 });
 
@@ -119,6 +123,20 @@ describe('tidur', () => {
     sleep();
     expect(S.day).toBe(7);
     expect(S.energy).toBe(100);
+  });
+
+  it('biaya harian dipotong dan dilaporkan', () => {
+    S.day = 4;
+    S.money = 100000;
+    const r = sleep();
+    expect(r.totalCost).toBe(20000);
+    expect(S.money).toBe(80000);
+  });
+
+  it('begadang mengurangi energi besok', () => {
+    S.clock = 23 * 60;
+    sleep();
+    expect(S.energy).toBe(55);
   });
 });
 
@@ -216,8 +234,10 @@ describe('konten', () => {
         applyEffect(c.effect);
         expect(S.money, `${e.id}: uang`).toBeGreaterThanOrEqual(0);
         expect(S.debt, `${e.id}: utang`).toBeGreaterThanOrEqual(0);
-        expect(S.relationship, `${e.id}: hubungan`).toBeGreaterThanOrEqual(0);
-        expect(S.relationship, `${e.id}: hubungan`).toBeLessThanOrEqual(100);
+        for (const meter of ['trust', 'hope', 'self', 'temptation']) {
+          expect(S[meter], `${e.id}: ${meter}`).toBeGreaterThanOrEqual(0);
+          expect(S[meter], `${e.id}: ${meter}`).toBeLessThanOrEqual(100);
+        }
       }
     }
   });
@@ -225,10 +245,13 @@ describe('konten', () => {
 
 describe('setiap ending bisa dicapai', () => {
   const cases = [
-    ['hancur', () => { S.relationship = 0; }],
-    ['sadar', () => { S.flags.sadar = true; S.relationship = 70; }],
+    ['hancur', () => { S.trust = 0; }],
+    ['sadar', () => { S.flags.sadar = true; S.trust = 70; S.self = 60; }],
+    ['bandar', () => { S.money = 2500000; S.temptation = 80; }],
     ['sultan', () => { S.money = 2000000; S.items.renov = true; }],
-    ['penebus', () => { S.flags.rumahJaminanLunas = true; S.relationship = 60; }],
+    ['penebus', () => { S.flags.rumahJaminanLunas = true; S.trust = 60; }],
+    ['hafiz', () => { S.hope = 90; }],
+    ['utuh', () => { S.trust = 95; S.hope = 75; }],
     ['biasa', () => { S.day = MAX_DAY + 1; }],
   ];
   it.each(cases)('ending %s', (id, setup) => {

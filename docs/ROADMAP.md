@@ -1,0 +1,42 @@
+# Roadmap
+
+Status pekerjaan besar. `[x]` selesai, `[ ]` belum.
+
+## Fase 0 — bug yang tersisa
+
+- [x] Tombol "Lanjutkan" tidak muncul setelah tamat (clearSave menghapus save + cadangan)
+- [x] Layar boot tidak menutupi pesan error WebGL
+- [x] Overbayar di event penagih (payPartial)
+- [x] Tenggat utang tidak diperpanjang saat pinjam lagi
+
+## Fase 1 — inti permainan seru
+
+- [x] Tiga meter: kepercayaan Teteh, harapan Dul, kendali diri Bapak
+- [x] Meter godaan judi (menang naik lebih banyak; mancing/kerja menurunkan; pilihan "sadar" terkunci di 70+)
+- [x] Ekonomi bertekanan: biaya harian, mancing dibuff, bot simulasi 10.000 run
+- [x] Rekap harian setelah tidur (uang, biaya, meter, pesan Teteh)
+- [x] Energi dengan konsekuensi (begadang mengurangi energi & zona mancing)
+- [x] Tujuan harian + kompas penanda arah
+- [x] Ikon dampak pilihan (❤️ 🎓 🧠 🎲 💰 💸)
+
+## Fase 2 — konten dan replay
+
+- [ ] 60+ event acak bertag
+- [ ] Alur karakter: Kang Iwan, Mang Ocit, Asep, Ustadz, boss judi
+- [ ] 3 aktivitas baru: jual ikan harga naik-turun, ojek, jaga warung
+- [ ] Agensi keluarga: kirim uang, telepon Teteh, kunjungi Dul
+- [x] Ending bertambah (5 → 8) + epilog per anggota keluarga
+- [x] Galeri ending (ditampilkan di layar awal)
+- [x] New Game+ (skill & koleksi terbawa)
+- [x] Tingkat kesulitan: Santai, Normal, Pinjol Ganas
+- [ ] Cuaca dan spot mancing kedua
+- [ ] Motor/mobil membuka manfaat baru (ojek/lokasi)
+
+## Fase 3 — polish dan rilis
+
+- [ ] Aset 3D low-poly (Kenney/Quaternius) + interior
+- [ ] Musik sungguhan (kecapi/suling) + azan penanda waktu
+- [ ] Gabungkan geometri / InstancedMesh, uji 30 fps di Android kelas bawah
+- [ ] Aksesibilitas: remap tombol, mode buta warna, aria-live
+- [ ] Multi save slot + pengaturan gamepad
+- [ ] Play Store: cek kebijakan judi simulasi, putuskan monetisasi

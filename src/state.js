@@ -18,7 +18,13 @@ function createInitial() {
     clock: 6 * 60, // menit sejak 00:00
     money: 150000,
     energy: 100,
-    relationship: 70,
+    trust: 70, // kepercayaan Teteh
+    hope: 70, // harapan Dul
+    self: 60, // kendali diri Bapak
+    temptation: 0, // godaan judi 0..100
+    difficulty: 'normal',
+    today: { casts: 0, phone: false, talk: false, coffee: false },
+    goals: [],
     debt: 0,
     debtDueDay: 0,
     pancingan: 0,
@@ -34,9 +40,65 @@ function createInitial() {
   };
 }
 
-export function newGame() {
+export const DIFFICULTIES = ['santai', 'normal', 'ganas'];
+
+export function startMoney(difficulty) {
+  if (difficulty === 'santai') return 250000;
+  if (difficulty === 'ganas') return 100000;
+  return 150000;
+}
+
+export function newGame(difficulty = 'normal') {
   Object.assign(S, createInitial());
+  S.difficulty = DIFFICULTIES.includes(difficulty) ? difficulty : 'normal';
+  S.money = startMoney(S.difficulty);
+  rollGoals();
   save();
+}
+
+// ---------- tujuan harian ----------
+
+export const GOAL_POOL = [
+  { id: 'fish2', text: 'Mancing 2 ikan', textEn: 'Catch 2 fish', x: 2.8, z: 10 },
+  { id: 'work', text: 'Kerja di pasar', textEn: 'Work at the market', x: -16, z: 18 },
+  { id: 'phone', text: 'Buka HP', textEn: 'Open your phone' },
+  { id: 'talk', text: 'Ngobrol sama warga', textEn: 'Talk to a villager', x: -11, z: 17.5 },
+  { id: 'coffee', text: 'Nyetel kopi di warung', textEn: 'Get coffee at the stall', x: 13, z: -6.5 },
+  { id: 'sleep22', text: 'Tidur sebelum jam 22:00', textEn: 'Sleep before 22:00', x: -16, z: -2.8 },
+];
+
+export function rollGoals() {
+  const start = ((S.day - 1) * 2) % GOAL_POOL.length;
+  S.goals = [0, 1, 2].map((i) => ({ ...GOAL_POOL[(start + i * 2) % GOAL_POOL.length], done: false }));
+}
+
+export function goalDone(id) {
+  const g = S.goals.find((g) => g.id === id);
+  if (!g || g.done) return false;
+  if (id === 'fish2') return S.today.casts >= 2;
+  if (id === 'work') return S.jobToday;
+  if (id === 'phone') return S.today.phone;
+  if (id === 'talk') return S.today.talk;
+  if (id === 'coffee') return S.today.coffee;
+  return false;
+}
+
+export function completeGoal(id) {
+  const g = S.goals.find((g) => g.id === id);
+  if (!g || g.done) return null;
+  g.done = true;
+  S.money += 10000;
+  return g;
+}
+
+// ---------- kesulitan ----------
+
+export function costMult() {
+  return S.difficulty === 'santai' ? 0.7 : S.difficulty === 'ganas' ? 1.5 : 1;
+}
+
+export function temptMult() {
+  return S.difficulty === 'santai' ? 0.7 : S.difficulty === 'ganas' ? 1.4 : 1;
 }
 
 export function hasSave() {
@@ -86,7 +148,27 @@ export function normalizeSave(raw) {
     clock: num(raw.clock, base.clock, 0, 1439),
     money: num(raw.money, base.money, 0, 1e9),
     energy: num(raw.energy, base.energy, 0, 100),
-    relationship: num(raw.relationship, base.relationship, 0, 100),
+    // migrasi save lama: satu meter relationship dibagi ke trust & hope
+    trust: num(raw.trust ?? raw.relationship, base.trust, 0, 100),
+    hope: num(raw.hope ?? raw.relationship, base.hope, 0, 100),
+    self: num(raw.self, base.self, 0, 100),
+    temptation: num(raw.temptation, 0, 0, 100),
+    difficulty: DIFFICULTIES.includes(raw.difficulty) ? raw.difficulty : 'normal',
+    today: (() => {
+      const t = obj(raw.today) ?? {};
+      return {
+        casts: Math.max(0, Math.round(num(t.casts, 0, 0, 999))),
+        phone: !!t.phone,
+        talk: !!t.talk,
+        coffee: !!t.coffee,
+      };
+    })(),
+    goals: Array.isArray(raw.goals)
+      ? raw.goals
+          .map((g) => obj(g))
+          .filter((g) => g && GOAL_POOL.some((p) => p.id === g.id))
+          .map((g) => ({ ...GOAL_POOL.find((p) => p.id === g.id), done: !!g.done }))
+      : [],
     debt: num(raw.debt, 0, 0, 1e9),
     debtDueDay: Math.round(num(raw.debtDueDay, 0, 0, 999)),
     pancingan: Math.round(num(raw.pancingan, 0, 0, SHOP.pancingan.length - 1)),
@@ -152,14 +234,15 @@ export function advanceTime(minutes) {
 }
 
 export function sleep() {
-  // proses harian sebelum hari berganti
+  const before = { money: S.money, trust: S.trust, hope: S.hope, self: S.self, temptation: S.temptation };
+
+  // penagih: hanya saat jatuh tempo
   if (S.debt > 0 && S.day >= S.debtDueDay) {
-    // penagih otomatis mengambil uang
     const take = Math.min(S.money, S.debt);
     S.money -= take;
     S.debt -= take;
     if (S.debt > 0) {
-      S.relationship -= 8;
+      addTrust(-8);
       log(`Penagih datang. Sisa utang Rp ${S.debt}.`);
     } else {
       log('Utang lunas diambil penagih.');
@@ -167,11 +250,61 @@ export function sleep() {
   }
   if (S.debt > 0) S.debt = Math.round(S.debt * 1.1);
 
+  // biaya hidup harian: makan, listrik, dan kitab Dul tiap 3 hari
+  const mult = costMult();
+  const defs = [
+    { id: 'makan', amount: Math.round(15000 * mult) },
+    { id: 'listrik', amount: Math.round(5000 * mult) },
+  ];
+  if ((S.day + 1) % 3 === 0) defs.push({ id: 'kitab', amount: Math.round(20000 * mult) });
+  let totalCost = 0;
+  const costs = defs.map((c) => {
+    const paid = Math.min(S.money, c.amount);
+    S.money -= paid;
+    totalCost += paid;
+    if (paid < c.amount) addTrust(-3); // uang dapur kurang
+    return { ...c, paid };
+  });
+
+  // begadang: energi besok berkurang
+  const latePenalty = S.clock >= 23 * 60 ? 45 : S.clock >= 22 * 60 ? 25 : 0;
+  if (latePenalty) log(`Begadang. Energi besok -${latePenalty}.`);
+
+  // cek tujuan harian yang tersisa sebelum hari berganti
+  for (const g of S.goals) {
+    if (g.done) continue;
+    const ok = g.id === 'sleep22' ? S.clock < 22 * 60 : goalDone(g.id);
+    if (ok) {
+      g.done = true;
+      S.money += 10000;
+    }
+  }
+  const doneTotal = S.goals.filter((g) => g.done).length;
+
+  addTemptation(-5);
+
   S.day += 1;
   S.clock = 6 * 60;
-  S.energy = 100;
+  S.energy = Math.max(20, 100 - latePenalty);
   S.jobToday = false;
+  S.today = { casts: 0, phone: false, talk: false, coffee: false };
+  rollGoals();
   save();
+
+  return {
+    day: S.day - 1,
+    nextDay: S.day,
+    costs,
+    totalCost,
+    latePenalty,
+    goalsDone: doneTotal,
+    goalsTotal: S.goals.length,
+    dMoney: S.money - before.money,
+    dTrust: S.trust - before.trust,
+    dHope: S.hope - before.hope,
+    dSelf: S.self - before.self,
+    dTemptation: S.temptation - before.temptation,
+  };
 }
 
 export function spend(amount) {
@@ -184,14 +317,37 @@ export function earn(amount) {
   S.money += amount;
 }
 
+export function addTrust(delta) {
+  S.trust = Math.max(0, Math.min(100, S.trust + delta));
+}
+
+export function addHope(delta) {
+  S.hope = Math.max(0, Math.min(100, S.hope + delta));
+}
+
+export function addSelf(delta) {
+  S.self = Math.max(0, Math.min(100, S.self + delta));
+}
+
+export function addTemptation(delta) {
+  // godaan naik lebih cepat di kesulitan tinggi, tapi turunnya tidak dihukum
+  const d = delta > 0 ? delta * temptMult() : delta;
+  S.temptation = Math.max(0, Math.min(100, S.temptation + d));
+}
+
+// alias lama: efek cerita memakai "rel" untuk kepercayaan Teteh
 export function addRel(delta) {
-  S.relationship = Math.max(0, Math.min(100, S.relationship + delta));
+  addTrust(delta);
 }
 
 export function applyEffect(effect = {}) {
   // uang tidak boleh minus: sisa biaya yang tak tertutup dianggap hangus
   if (effect.money) S.money = Math.max(0, S.money + effect.money);
-  if (effect.rel) addRel(effect.rel);
+  if (effect.rel) addTrust(effect.rel);
+  if (effect.trust) addTrust(effect.trust);
+  if (effect.hope) addHope(effect.hope);
+  if (effect.self) addSelf(effect.self);
+  if (effect.temptation) addTemptation(effect.temptation);
   if (effect.energy) S.energy = Math.max(0, Math.min(100, S.energy + effect.energy));
   if (effect.debt) {
     const wasZero = S.debt === 0;

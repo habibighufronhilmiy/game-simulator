@@ -2,12 +2,12 @@
 // Setiap teks punya versi Indonesia dan Inggris (field "en"/"labelEn"/dst).
 
 export const FISH = [
-  { name: 'Ikan Mujair', nameEn: 'Tilapia', base: 8000, weight: 34, difficulty: 0.15 },
-  { name: 'Ikan Nila', nameEn: 'Nile Tilapia', base: 12000, weight: 26, difficulty: 0.3 },
-  { name: 'Ikan Sepat', nameEn: 'Gourami', base: 6000, weight: 20, difficulty: 0.1 },
-  { name: 'Ikan Lele', nameEn: 'Catfish', base: 15000, weight: 12, difficulty: 0.5 },
-  { name: 'Ikan Mas', nameEn: 'Carp', base: 22000, weight: 6, difficulty: 0.65 },
-  { name: 'Gurame Bapang', nameEn: 'Giant Gourami', base: 45000, weight: 2, difficulty: 0.9 },
+  { name: 'Ikan Mujair', nameEn: 'Tilapia', base: 12000, weight: 34, difficulty: 0.15 },
+  { name: 'Ikan Nila', nameEn: 'Nile Tilapia', base: 18000, weight: 26, difficulty: 0.3 },
+  { name: 'Ikan Sepat', nameEn: 'Gourami', base: 9000, weight: 20, difficulty: 0.1 },
+  { name: 'Ikan Lele', nameEn: 'Catfish', base: 22000, weight: 12, difficulty: 0.5 },
+  { name: 'Ikan Mas', nameEn: 'Carp', base: 33000, weight: 6, difficulty: 0.65 },
+  { name: 'Gurame Bapang', nameEn: 'Giant Gourami', base: 65000, weight: 2, difficulty: 0.9 },
 ];
 
 export const SHOP = {
@@ -66,7 +66,7 @@ export const EVENTS = [
       {
         label: 'Aman, Teteh. Aa simpan buat Dul.',
         labelEn: "It's safe, Teteh. I'll save it for Dul.",
-        effect: { rel: 10, log: 'Bapak Ujang menyimpan kiriman untuk Dul.' },
+        effect: { trust: 8, hope: 6, log: 'Bapak Ujang menyimpan kiriman untuk Dul.' },
         after: [
           {
             who: 'Teteh Rina',
@@ -78,7 +78,7 @@ export const EVENTS = [
       {
         label: 'Iya iya... (besoknya uang dibawa ke warung)',
         labelEn: 'Yeah yeah... (next day the money goes to the warung)',
-        effect: { money: 200000, rel: -15, log: 'Bapak Ujang membawa kiriman Teteh ke warung judi.' },
+        effect: { money: 200000, trust: -15, self: -8, temptation: 12, log: 'Bapak Ujang membawa kiriman Teteh ke warung judi.' },
         after: [
           {
             who: 'Mang Ocit',
@@ -104,7 +104,7 @@ export const EVENTS = [
         label: 'Kirim Rp 50.000 buat Dul.',
         labelEn: 'Send Rp 50,000 to Dul.',
         cond: (s) => s.money >= 50000,
-        effect: { money: -50000, rel: 8, log: 'Bapak mengirim uang kitab untuk Dul.' },
+        effect: { money: -50000, hope: 10, trust: -2, log: 'Bapak mengirim uang kitab untuk Dul.' },
         after: [
           {
             who: 'Dul (WA)',
@@ -116,7 +116,7 @@ export const EVENTS = [
       {
         label: 'Bilang belum ada uang.',
         labelEn: "Say there's no money yet.",
-        effect: { rel: -8, log: 'Dul minta uang kitab, tapi ditolak.' },
+        effect: { hope: -8, log: 'Dul minta uang kitab, tapi ditolak.' },
         after: [{ who: 'Dul (WA)', text: 'Oh... iya Bapak.', en: 'Oh... okay, Bapak.' }],
       },
     ],
@@ -136,7 +136,7 @@ export const EVENTS = [
         label: 'Ikut, sekali ini aja. (Rp 50.000)',
         labelEn: 'Join, just this once. (Rp 50,000)',
         cond: (s) => s.money >= 50000,
-        effect: { money: -50000, rel: -5, log: 'Bapak ikut judi bandar kota dan kalah.' },
+        effect: { money: -50000, self: -6, temptation: 10, log: 'Bapak ikut judi bandar kota dan kalah.' },
         after: [
           {
             who: 'Mang Ocit',
@@ -148,7 +148,7 @@ export const EVENTS = [
       {
         label: 'Tidak, ah. Lagi kapok.',
         labelEn: "No. I've had enough.",
-        effect: { rel: 5, log: 'Bapak menolak ajakan judi.' },
+        effect: { self: 5, temptation: -5, log: 'Bapak menolak ajakan judi.' },
         after: [
           {
             who: 'Mang Ocit',
@@ -174,7 +174,7 @@ export const EVENTS = [
       {
         label: 'Bayar utangnya.',
         labelEn: 'Pay the debt.',
-        effect: { payDebt: true, log: 'Bapak membayar utang pinjol.' },
+        effect: { payDebt: true, trust: 3, log: 'Bapak membayar utang pinjol.' },
         after: [
           {
             who: 'Kang Asep',
@@ -186,7 +186,7 @@ export const EVENTS = [
       {
         label: 'Kabur lewat belakang rumah.',
         labelEn: 'Run out the back door.',
-        effect: { rel: -10, debt: 50000, log: 'Bapak kabur dari penagih, utang bertambah.' },
+        effect: { trust: -10, debt: 50000, self: -4, log: 'Bapak kabur dari penagih, utang bertambah.' },
         after: [
           {
             who: 'Kang Asep',
@@ -212,7 +212,7 @@ export const EVENTS = [
         label: 'Bayar klinik Rp 100.000.',
         labelEn: 'Pay the clinic, Rp 100,000.',
         cond: (s) => s.money >= 100000,
-        effect: { money: -100000, rel: 12, log: 'Bapak membayar klinik Dul.' },
+        effect: { money: -100000, hope: 12, trust: 4, log: 'Bapak membayar klinik Dul.' },
         after: [
           {
             who: 'Ustadz',
@@ -224,7 +224,7 @@ export const EVENTS = [
       {
         label: 'Minta ustadz yang talangi dulu.',
         labelEn: 'Ask the ustadz to cover it first.',
-        effect: { rel: -12, log: 'Bapak tidak sanggup bayar klinik Dul.' },
+        effect: { hope: -12, trust: -4, log: 'Bapak tidak sanggup bayar klinik Dul.' },
         after: [
           {
             who: 'Ustadz',
@@ -295,7 +295,7 @@ export const EVENTS = [
       {
         label: 'Jujur: lagi mancing, lagi nyari jalan.',
         labelEn: 'Be honest: fishing and looking for a way.',
-        effect: { rel: 5, log: 'Bapak jujur ke tetangga.' },
+        effect: { trust: 5, self: 2, log: 'Bapak jujur ke tetangga.' },
         after: [
           {
             who: 'Kang Iwan',
@@ -307,7 +307,7 @@ export const EVENTS = [
       {
         label: 'Bohong: "Lagi proyek gede dari kota."',
         labelEn: 'Lie: "I have a big project from the city."',
-        effect: { rel: -3, log: 'Bapak membual ke tetangga.' },
+        effect: { trust: -3, self: -2, log: 'Bapak membual ke tetangga.' },
         after: [{ who: 'Kang Iwan', text: 'Oh... proyek. Iya iya. Hmm.', en: 'Oh... a project. Sure sure. Hmm.' }],
       },
     ],
@@ -326,7 +326,7 @@ export const EVENTS = [
       {
         label: 'Terima modal Rp 500.000. (rumah jadi jaminan)',
         labelEn: 'Take the Rp 500,000. (house as collateral)',
-        effect: { money: 500000, rel: -10, flag: 'rumahJaminan', log: 'Bapak menerima modal judi dengan jaminan rumah.' },
+        effect: { money: 500000, trust: -10, temptation: 20, flag: 'rumahJaminan', log: 'Bapak menerima modal judi dengan jaminan rumah.' },
         after: [
           {
             who: 'Boss Judi Online',
@@ -338,7 +338,7 @@ export const EVENTS = [
       {
         label: 'Tolak. Rumah buat Teteh dan Dul.',
         labelEn: 'Refuse. The house is for Teteh and Dul.',
-        effect: { rel: 8, log: 'Bapak menolak modal judi.' },
+        effect: { self: 6, temptation: -6, log: 'Bapak menolak modal judi.' },
         after: [
           {
             who: 'Boss Judi Online',
@@ -363,7 +363,9 @@ export const EVENTS = [
       {
         label: 'Jujur dan berhenti judi.',
         labelEn: 'Tell the truth and stop gambling.',
-        effect: { flag: 'sadar', rel: 15, log: 'Bapak berjanji berhenti judi.' },
+        // kalau godaan sudah tinggi, kejujuran ini terkunci
+        cond: (s) => s.temptation < 70,
+        effect: { flag: 'sadar', trust: 15, self: 10, temptation: -15, log: 'Bapak berjanji berhenti judi.' },
         after: [
           {
             who: 'Teteh Rina',
@@ -375,7 +377,7 @@ export const EVENTS = [
       {
         label: 'Ngeles: cuma ngobrol sama Mang Ocit.',
         labelEn: 'Dodge: just chatting with Mang Ocit.',
-        effect: { rel: -12, log: 'Bapak berbohong soal judi.' },
+        effect: { trust: -12, log: 'Bapak berbohong soal judi.' },
         after: [
           {
             who: 'Teteh Rina',
@@ -389,8 +391,8 @@ export const EVENTS = [
   {
     id: 'e_teteh_video',
     day: 11,
-    cond: (s) => s.relationship >= 65,
-    effect: { rel: 5, log: 'Video call Teteh hangat.' },
+    cond: (s) => s.trust >= 65,
+    effect: { trust: 5, log: 'Video call Teteh hangat.' },
     lines: [
       {
         who: 'Teteh Rina (video call)',
@@ -407,8 +409,8 @@ export const EVENTS = [
   {
     id: 'e_teteh_diam',
     day: 11,
-    cond: (s) => s.relationship < 40,
-    effect: { rel: -3, log: 'Teteh tidak membalas pesan.' },
+    cond: (s) => s.trust < 40,
+    effect: { trust: -3, log: 'Teteh tidak membalas pesan.' },
     lines: [
       {
         who: '',
@@ -431,7 +433,7 @@ export const EVENTS = [
       {
         label: 'Mau, Pak RW.',
         labelEn: 'Yes, Pak RW.',
-        effect: { money: 150000, energy: -10, rel: 5, log: 'Bapak mulai kerja serabutan di pasar.' },
+        effect: { money: 150000, energy: -10, trust: 5, self: 4, log: 'Bapak mulai kerja serabutan di pasar.' },
         after: [
           {
             who: 'Pak RW',
@@ -443,7 +445,7 @@ export const EVENTS = [
       {
         label: 'Ah, berat. Nanti dulu.',
         labelEn: 'Ah, too heavy. Maybe later.',
-        effect: { rel: -3, log: 'Bapak menolak kerja dari Pak RW.' },
+        effect: { trust: -3, log: 'Bapak menolak kerja dari Pak RW.' },
         after: [
           {
             who: 'Pak RW',
@@ -458,7 +460,7 @@ export const EVENTS = [
     id: 'e_bebas_utang',
     day: 12,
     cond: (s) => s.debt === 0,
-    effect: { rel: 5, log: 'Hari tanpa penagih. Rumah terasa lebih lega.' },
+    effect: { trust: 5, log: 'Hari tanpa penagih. Rumah terasa lebih lega.' },
     lines: [
       {
         who: '',
@@ -486,7 +488,7 @@ export const EVENTS = [
       {
         label: 'Minta maaf ke Dul.',
         labelEn: 'Apologize to Dul.',
-        effect: { rel: 10, log: 'Bapak minta maaf ke Dul.' },
+        effect: { hope: 10, trust: 4, log: 'Bapak minta maaf ke Dul.' },
         after: [
           {
             who: 'Dul',
@@ -498,7 +500,7 @@ export const EVENTS = [
       {
         label: 'Aih, masih kecil juga nasihatin Bapak.',
         labelEn: 'A kid lecturing his father.',
-        effect: { rel: -10, log: 'Bapak membentak Dul.' },
+        effect: { hope: -10, trust: -4, log: 'Bapak membentak Dul.' },
         after: [{ who: 'Dul', text: '...Iya, Bapak.', en: '...Okay, Bapak.' }],
       },
     ],
@@ -506,7 +508,7 @@ export const EVENTS = [
   {
     id: 'e_final',
     day: 13,
-    effect: { rel: -5, log: 'Tekanan penagih membuat rumah tegang.' },
+    effect: { trust: -5, log: 'Tekanan penagih membuat rumah tegang.' },
     lines: [
       {
         who: 'Kang Asep (penagih)',
@@ -560,7 +562,7 @@ export const EVENTS = [
       {
         label: 'Serahkan saja kuncinya.',
         labelEn: 'Just hand over the keys.',
-        effect: { rel: -25, flag: 'rumahDiambil', log: 'Rumah diambil boss judi.' },
+        effect: { trust: -25, hope: -10, flag: 'rumahDiambil', log: 'Rumah diambil boss judi.' },
         after: [
           {
             who: 'Boss Judi Online',
@@ -600,7 +602,7 @@ export const ENDINGS = [
     emoji: '💔',
     title: 'Keluarga Hancur',
     titleEn: 'Family Falls Apart',
-    cond: (s) => s.relationship <= 0 || s.debt - s.money >= 500000,
+    cond: (s) => s.trust <= 0 || s.debt - s.money >= 500000,
     text: () => 'Teteh Rina berhenti kirim uang. Kang Asep membawa motornya. Dul hanya menatap Bapak lewat pintu yang tertutup... Tapi rumah masih ada. Bisa dimulai lagi, asal mau.',
     textEn: () => 'Teteh Rina stops sending money. Kang Asep takes the motorbike. Dul only looks at Bapak through a closed door... But the house is still there. It can start again, if he wants.',
   },
@@ -609,9 +611,19 @@ export const ENDINGS = [
     emoji: '🕊️',
     title: 'Sadar & Harmonis',
     titleEn: 'Awake & Whole',
-    cond: (s) => s.flags.sadar && s.relationship >= 60,
+    cond: (s) => s.flags.sadar && s.trust >= 60 && s.self >= 50,
     text: () => 'Bapak berhenti judi. Teteh pulang kampung tahun depan. Dul hafal 30 juz sedikit demi sedikit. Uangnya memang pas-pasan, tapi meja makan selalu penuh.',
     textEn: () => 'Bapak stops gambling. Teteh comes home next year. Dul slowly memorizes the Quran. Money is tight, but the dinner table is always full.',
+  },
+  {
+    id: 'bandar',
+    emoji: '🎰',
+    title: 'Bandar Baru',
+    titleEn: 'The New Bookie',
+    hidden: true,
+    cond: (s) => s.money - s.debt >= 2000000 && s.temptation >= 70,
+    text: () => 'Uangnya banyak, tapi sumbernya busuk. Bapak sekarang punya warung sendiri... yang dipakai orang lain untuk judi. Dul berhenti membalas chat.',
+    textEn: () => 'The money is big, but its source is rotten. Bapak now owns a warung... where others gamble. Dul stops replying to messages.',
   },
   {
     id: 'sultan',
@@ -627,9 +639,27 @@ export const ENDINGS = [
     emoji: '🏠',
     title: 'Penebus Rumah',
     titleEn: 'Redeemer of the House',
-    cond: (s) => s.flags.rumahJaminanLunas && s.relationship >= 50,
+    cond: (s) => s.flags.rumahJaminanLunas && s.trust >= 50,
     text: () => 'Bapak pernah mempertaruhkan rumah, lalu menebusnya kembali. Teteh tidak tahu seluruhnya, tapi malam itu ia bilang: "Aa geus dewasa." Dul hanya tersenyum dari pesantren lewat video call.',
     textEn: () => 'Bapak once gambled the house, then bought it back. Teteh does not know everything, but that night she said: "Aa has grown up." Dul just smiled from the pesantren over video call.',
+  },
+  {
+    id: 'hafiz',
+    emoji: '📖',
+    title: 'Bintang Pesantren',
+    titleEn: 'Star of the Pesantren',
+    cond: (s) => s.hope >= 85,
+    text: () => 'Dul lulus dengan predikat hafiz. Orang-orang datang ke rumah bukan untuk main dadu, tapi untuk minta doa. Bapak berdiri di belakang, menyeka mata dengan punggung tangan.',
+    textEn: () => 'Dul graduates as a hafiz. People come to the house not for dice, but for prayers. Bapak stands in the back, wiping his eyes with the back of his hand.',
+  },
+  {
+    id: 'utuh',
+    emoji: '🏡',
+    title: 'Keluarga Utuh',
+    titleEn: 'Family Whole',
+    cond: (s) => s.trust >= 90 && s.hope >= 70,
+    text: () => 'Tidak ada rumah baru, tidak ada mobil. Yang ada: Teteh percaya penuh, Dul bangga, dan Bapak belajar berhenti. Kadang itu sudah lebih dari cukup.',
+    textEn: () => 'No new house, no car. What there is: Teteh fully trusts him, Dul is proud, and Bapak learned to stop. Sometimes that is more than enough.',
   },
   {
     id: 'biasa',
@@ -679,11 +709,18 @@ export function chatMessages(s) {
       textEn: 'I am proud you were honest. Take it slowly.',
       day: s.day,
     });
-  if (s.relationship <= 30)
+  if (s.trust <= 30)
     msgs.push({
       from: 'Teteh Rina',
       text: 'Aa... Teteh capek. Kita ngobrol nanti ya.',
       textEn: 'Aa... I am tired. Let us talk later.',
+      day: s.day,
+    });
+  if (s.temptation >= 70)
+    msgs.push({
+      from: 'Hoki Terus 🎰',
+      text: 'PROMO! Deposit 50rb bonus 50rb! Jangan sampai kehabisan!',
+      textEn: 'PROMO! Deposit 50k get 50k bonus! Do not miss out!',
       day: s.day,
     });
   return msgs;

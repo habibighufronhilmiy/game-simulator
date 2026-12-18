@@ -8,7 +8,7 @@ import { sfx } from './audio.js';
 // UI utama: dialog cerita, mini-game mancing, layar awal/ending, menu jeda.
 // HUD & HP dipisah ke hud.js dan phone.js.
 
-export { moveInput, getSelected, selectSlot, HOTBAR, floatText, setHint } from './hud.js';
+export { moveInput, getSelected, selectSlot, HOTBAR, floatText, setHint, updateCompass } from './hud.js';
 export { updateHUD, setPrompt, toast } from './hud.js';
 export { openPhone, closePhone, isPhoneOpen } from './phone.js';
 
@@ -179,7 +179,8 @@ export function fishingGame(difficulty = 0.3) {
       const marker = mgLayer.querySelector('.fish-marker');
       // pancingan lebih bagus = zona lebih lebar; ikan langka = zona lebih sempit; skill menambah sedikit
       const skillBonus = Math.min(6, (S.skill?.fishing ?? 0) * 0.4);
-      const zw = Math.max(10, 16 + S.pancingan * 7 + Math.random() * 10 - difficulty * 7 + skillBonus);
+      const tiredPenalty = S.energy < 40 ? 6 : 0;
+      const zw = Math.max(10, 16 + S.pancingan * 7 + Math.random() * 10 - difficulty * 7 + skillBonus - tiredPenalty);
       const zx = Math.random() * (100 - zw);
       zone.style.left = `${zx}%`;
       zone.style.width = `${zw}%`;
@@ -314,6 +315,7 @@ export function fishingGame(difficulty = 0.3) {
 // ---------- layar awal & ending ----------
 
 let lastOnStart = null;
+let startDifficulty = 'normal';
 
 export function showStart(onStart) {
   lastOnStart = onStart;
@@ -326,6 +328,11 @@ export function showStart(onStart) {
         'Hidup Bapak Ujang: mancing, judi, dan keluarga.<br>14 hari. Pilih sendiri nasibnya.',
         "Bapak Ujang's life: fishing, gambling, and family.<br>14 days. Choose your own fate."
       )}</p>
+      <div class="difficulty" id="start-diff">
+        <button data-diff="santai" class="${startDifficulty === 'santai' ? 'active' : ''}">😌 ${tr('Santai', 'Relaxed')}</button>
+        <button data-diff="normal" class="${startDifficulty === 'normal' ? 'active' : ''}">🙂 ${tr('Normal', 'Normal')}</button>
+        <button data-diff="ganas" class="${startDifficulty === 'ganas' ? 'active' : ''}">😈 ${tr('Pinjol Ganas', 'Loan Shark')}</button>
+      </div>
       <div class="start-buttons">
         <button id="start-new" class="primary">${tr('Mulai Baru', 'New Game')}</button>
         ${hasSave() ? `<button id="start-continue">${tr('Lanjutkan', 'Continue')}</button>` : ''}
@@ -341,10 +348,16 @@ export function showStart(onStart) {
     setLang(getLang() === 'en' ? 'id' : 'en');
     showStart(lastOnStart);
   });
+  startLayer.querySelectorAll('#start-diff button').forEach((b) =>
+    b.addEventListener('click', () => {
+      startDifficulty = b.dataset.diff;
+      startLayer.querySelectorAll('#start-diff button').forEach((x) => x.classList.toggle('active', x === b));
+    })
+  );
   startLayer.querySelector('#start-new').addEventListener('click', () => {
     sfx.click();
     startLayer.classList.remove('open');
-    onStart(false);
+    onStart(false, startDifficulty);
   });
   const cont = startLayer.querySelector('#start-continue');
   if (cont)
@@ -364,9 +377,25 @@ export function showEnding(ending, onRestart) {
       <p>${tr(ending.text(S), ending.textEn?.(S))}</p>
       <div class="ending-stats">
         <span>💰 Rp ${fmt(S.money)}</span>
-        <span>❤️ ${Math.round(S.relationship)}</span>
+        <span>❤️ ${Math.round(S.trust)}</span>
+        <span>🎓 ${Math.round(S.hope)}</span>
+        <span>🧠 ${Math.round(S.self)}</span>
         <span>📅 ${Math.min(S.day, MAX_DAY)} ${tr('hari', 'days')}</span>
         <span>💸 ${tr('Utang', 'Debt')} Rp ${fmt(S.debt)}</span>
+      </div>
+      <div class="epilogue">
+        <p>👩 ${tr(
+          S.trust >= 70 ? 'Teteh tetap percaya sama Aa.' : S.trust >= 40 ? 'Teteh masih bertahan, walau capek.' : 'Teteh mulai menjauh.',
+          S.trust >= 70 ? 'Teteh still believes in Aa.' : S.trust >= 40 ? 'Teteh is holding on, tired but there.' : 'Teteh is drifting away.'
+        )}</p>
+        <p>👦 ${tr(
+          S.hope >= 70 ? 'Dul bangga sama Bapak.' : S.hope >= 40 ? 'Dul masih berharap Bapak berubah.' : 'Dul diam saja.',
+          S.hope >= 70 ? 'Dul is proud of Bapak.' : S.hope >= 40 ? 'Dul still hopes Bapak changes.' : 'Dul stays quiet.'
+        )}</p>
+        <p>🧔 ${tr(
+          S.self >= 70 ? 'Bapak akhirnya bisa mengendalikan diri.' : S.self >= 40 ? 'Bapak setengah jalan.' : 'Bapak tahu dia harus berubah, tapi berat.',
+          S.self >= 70 ? 'Bapak can finally control himself.' : S.self >= 40 ? 'Bapak is halfway there.' : 'Bapak knows he must change, but it is heavy.'
+        )}</p>
       </div>
       <button id="ending-restart" class="primary">${tr('Main Lagi', 'Play Again')}</button>
     </div>`;
@@ -374,6 +403,52 @@ export function showEnding(ending, onRestart) {
     sfx.click();
     endingLayer.classList.remove('open');
     onRestart();
+  });
+}
+
+export function showImpact(parts) {
+  if (!parts.length) return;
+  toast(parts.join(' · '));
+}
+
+export function showRecap(r) {
+  return new Promise((resolve) => {
+    const costLabel = (id) =>
+      id === 'makan' ? tr('Makan', 'Food') : id === 'listrik' ? tr('Listrik', 'Electricity') : tr('Kitab Dul', "Dul's books");
+    const delta = (n) => (n === 0 ? '±0' : `${n > 0 ? '+' : '−'}${Math.abs(Math.round(n))}`);
+    const note =
+      S.trust >= 70
+        ? tr('Teteh: "Aa, semoga cukup ya. Jaga Dul."', 'Teteh: "Aa, I hope it is enough. Take care of Dul."')
+        : S.trust >= 40
+          ? tr('Teteh: "Aa... ada apa-apa di sana?"', 'Teteh: "Aa... is something wrong there?"')
+          : tr('Teteh: "..."', 'Teteh: "..."');
+    mgLayer.innerHTML = `
+      <div class="mg-card recap-card">
+        <h3>🌙 ${tr('Rekap Hari', 'Day Recap')} ${r.day}</h3>
+        <div class="recap-rows">
+          <div class="recap-row"><span>${tr('Perubahan uang', 'Money change')}</span><b class="${r.dMoney >= 0 ? 'good' : 'bad'}">${r.dMoney >= 0 ? '+' : '−'}Rp ${fmt(Math.abs(r.dMoney))}</b></div>
+          ${r.costs
+            .map(
+              (c) =>
+                `<div class="recap-row sub"><span>${costLabel(c.id)}</span><span>−Rp ${fmt(c.paid)}${c.paid < c.amount ? ' ⚠️' : ''}</span></div>`
+            )
+            .join('')}
+          <div class="recap-row"><span>❤️ ${tr('Kepercayaan Teteh', 'Teteh trust')}</span><b>${delta(r.dTrust)}</b></div>
+          <div class="recap-row"><span>🎓 ${tr('Harapan Dul', 'Dul hope')}</span><b>${delta(r.dHope)}</b></div>
+          <div class="recap-row"><span>🧠 ${tr('Kendali diri', 'Self-control')}</span><b>${delta(r.dSelf)}</b></div>
+          <div class="recap-row"><span>🎲 ${tr('Godaan judi', 'Gambling urge')}</span><b>${delta(r.dTemptation)}</b></div>
+          ${r.latePenalty ? `<div class="recap-row"><span>😴 ${tr('Begadang', 'Stayed up late')}</span><b class="bad">−${r.latePenalty} ${tr('energi', 'energy')}</b></div>` : ''}
+          <div class="recap-row"><span>🎯 ${tr('Tujuan selesai', 'Goals done')}</span><b>${r.goalsDone}</b></div>
+        </div>
+        <p class="recap-note">${note}</p>
+        <button id="recap-next" class="primary">${tr('Lanjut', 'Continue')}</button>
+      </div>`;
+    mgLayer.classList.add('open');
+    mgLayer.querySelector('#recap-next').addEventListener('click', () => {
+      mgLayer.classList.remove('open');
+      mgLayer.innerHTML = '';
+      resolve();
+    });
   });
 }
 
