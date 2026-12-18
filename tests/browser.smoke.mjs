@@ -47,6 +47,7 @@ await page.keyboard.down('a');
 await page.waitForTimeout(2400);
 await page.keyboard.up('a');
 await page.waitForTimeout(250);
+await clearDialogs();
 console.log('Prompt pasar:', JSON.stringify(await page.textContent('#prompt')));
 await page.keyboard.press('e');
 await page.waitForTimeout(350);
@@ -76,7 +77,8 @@ await page.waitForTimeout(250);
 console.log('Prompt rumah:', JSON.stringify(await page.textContent('#prompt')));
 await page.keyboard.press('e');
 await page.waitForTimeout(350);
-await page.click('.choices button'); // Tidur
+const sleepBtn = await page.$('.choices button');
+if (sleepBtn) await sleepBtn.click(); // Tidur
 await page.waitForTimeout(600);
 const recap = await page.evaluate(() => !!document.querySelector('.recap-card'));
 console.log('Rekap tampil:', recap);

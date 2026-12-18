@@ -27,6 +27,14 @@ let sceneRef = null;
 let lastNight = null;
 let weatherState = 'cerah';
 let rain = null;
+let skyDome = null;
+let sunSprite = null;
+let moonSprite = null;
+let stars = null;
+let waterSpark = null;
+const birds = [];
+const skyTop = new THREE.Color();
+const skyBottom = new THREE.Color();
 
 export function setWeather(w) {
   weatherState = ['cerah', 'mendung', 'hujan'].includes(w) ? w : 'cerah';
@@ -367,6 +375,19 @@ function pond(parent) {
   water.position.y = 0.06;
   water.receiveShadow = true;
   g.add(water);
+  // kilau air
+  const sparkGeo = new THREE.BufferGeometry();
+  const sparkPos = new Float32Array(40 * 3);
+  for (let i = 0; i < 40; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const rr = Math.sqrt(Math.random()) * 5.5;
+    sparkPos[i * 3] = Math.cos(a) * rr;
+    sparkPos[i * 3 + 1] = 0.1;
+    sparkPos[i * 3 + 2] = Math.sin(a) * rr;
+  }
+  sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
+  waterSpark = new THREE.PointsMaterial({ color: 0xffffff, size: 0.09, transparent: true, opacity: 0.4 });
+  g.add(new THREE.Points(sparkGeo, waterSpark));
   const bank = new THREE.Mesh(new THREE.RingGeometry(6, 6.8, 48), std('#8a6a42'));
   bank.rotation.x = -Math.PI / 2;
   bank.position.y = 0.04;
@@ -430,6 +451,92 @@ function pond(parent) {
   parent.add(g);
   // posisi riak relatif ke kolam
   rings.filter((r) => r.mode === 'ripple').forEach((r) => (r.obj.position.set(0, 0.08, 0)));
+}
+
+// ---------- langit ----------
+
+function buildSky(scene) {
+  // kubah langit bergradasi, warnanya diatur updateWorld
+  skyDome = new THREE.Mesh(
+    new THREE.SphereGeometry(140, 24, 16),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      uniforms: { uTop: { value: new THREE.Color('#7fb2e0') }, uBottom: { value: new THREE.Color('#cfe6f5') } },
+      vertexShader: `varying vec3 vPos; void main(){ vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `uniform vec3 uTop; uniform vec3 uBottom; varying vec3 vPos;
+        void main(){
+          float h = clamp(normalize(vPos).y * 1.6 + 0.25, 0.0, 1.0);
+          gl_FragColor = vec4(mix(uBottom, uTop, h), 1.0);
+        }`,
+    })
+  );
+  scene.add(skyDome);
+
+  const sunTex = canvasTex(128, (ctx, s) => {
+    const g = ctx.createRadialGradient(s / 2, s / 2, 4, s / 2, s / 2, s / 2);
+    g.addColorStop(0, 'rgba(255,246,214,1)');
+    g.addColorStop(0.45, 'rgba(255,214,140,0.9)');
+    g.addColorStop(1, 'rgba(255,190,90,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, s, s);
+  });
+  sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: sunTex, transparent: true, depthWrite: false, fog: false }));
+  sunSprite.scale.set(22, 22, 1);
+  scene.add(sunSprite);
+
+  const moonTex = canvasTex(128, (ctx, s) => {
+    const g = ctx.createRadialGradient(s / 2, s / 2, 2, s / 2, s / 2, s / 2);
+    g.addColorStop(0, 'rgba(235,240,250,1)');
+    g.addColorStop(0.5, 'rgba(210,220,240,0.75)');
+    g.addColorStop(1, 'rgba(200,215,240,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, s, s);
+  });
+  moonSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: moonTex, transparent: true, depthWrite: false, fog: false }));
+  moonSprite.scale.set(12, 12, 1);
+  scene.add(moonSprite);
+
+  // bintang di langit malam
+  const starGeo = new THREE.BufferGeometry();
+  const pos = new Float32Array(260 * 3);
+  for (let i = 0; i < 260; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const y = Math.random() * 0.85 + 0.15;
+    const rr = Math.sqrt(1 - y * y);
+    pos[i * 3] = Math.cos(a) * rr * 130;
+    pos[i * 3 + 1] = y * 130;
+    pos[i * 3 + 2] = Math.sin(a) * rr * 130;
+  }
+  starGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  stars = new THREE.Points(
+    starGeo,
+    new THREE.PointsMaterial({ color: 0xffffff, size: 0.6, transparent: true, opacity: 0, depthWrite: false, fog: false })
+  );
+  scene.add(stars);
+
+  // burung yang terbang berputar di siang hari
+  const birdMat = new THREE.MeshBasicMaterial({ color: 0x2a2a2a });
+  for (let i = 0; i < 3; i++) {
+    const g = new THREE.Group();
+    const wingGeo = new THREE.BoxGeometry(0.5, 0.02, 0.12);
+    const l = new THREE.Mesh(wingGeo, birdMat);
+    l.position.x = -0.25;
+    const r = new THREE.Mesh(wingGeo, birdMat);
+    r.position.x = 0.25;
+    g.add(l, r);
+    g.position.set((Math.random() - 0.5) * 40, 14 + Math.random() * 6, (Math.random() - 0.5) * 40);
+    scene.add(g);
+    birds.push({
+      g,
+      wings: [l, r],
+      phase: Math.random() * 6,
+      speed: 0.2 + Math.random() * 0.2,
+      cx: g.position.x,
+      cz: g.position.z,
+      r: 6 + Math.random() * 8,
+    });
+  }
 }
 
 // ---------- dunia ----------
@@ -597,6 +704,8 @@ export function buildWorld(scene) {
   rain.visible = false;
   scene.add(rain);
 
+  buildSky(scene);
+
   // lampu warung di malam hari
   lantern = new THREE.PointLight(0xffc46a, 0, 16, 2);
   lantern.position.set(13, 2.4, -11);
@@ -635,6 +744,7 @@ function optimizeScene(scene) {
   for (const r of rings) skip.add(r.obj);
   for (const c of clouds) skip.add(c.g);
   for (const w of wander) skip.add(w.obj);
+  for (const b of birds) skip.add(b.g);
   if (fish) skip.add(fish);
   if (rain) skip.add(rain);
   const keepMat = new Set([...windowMats, ...glowMats]);
@@ -717,9 +827,36 @@ export function updateWorld(dt, minutes = 720) {
     sceneRef.background.copy(sky);
     sceneRef.fog.color.copy(sky);
   }
+  if (skyDome) {
+    skyTop.copy(sky).multiplyScalar(0.85);
+    skyBottom.copy(sky).lerp(tmpB.set('#ffffff'), 0.3);
+    skyDome.material.uniforms.uTop.value.copy(skyTop);
+    skyDome.material.uniforms.uBottom.value.copy(skyBottom);
+  }
+  if (sunSprite) {
+    const sx = Math.cos(ang) * 120;
+    const sy = elev * 120;
+    sunSprite.position.set(sx, sy, 40);
+    sunSprite.material.opacity = Math.max(0, Math.min(1, elev * 4));
+    moonSprite.position.set(-sx, -sy, 40);
+    moonSprite.material.opacity = Math.max(0, Math.min(0.9, -elev * 4));
+    stars.material.opacity = Math.max(0, Math.min(0.9, -elev * 3));
+  }
+  for (const b of birds) {
+    b.phase += dt * b.speed;
+    b.g.position.x = b.cx + Math.cos(b.phase) * b.r;
+    b.g.position.z = b.cz + Math.sin(b.phase) * b.r;
+    b.g.rotation.y = -b.phase;
+    b.g.visible = !night && weatherState !== 'hujan';
+    b.wings.forEach((w, i) => (w.rotation.z = (i ? -1 : 1) * (0.3 + Math.sin(elapsed * 9 + b.phase) * 0.3)));
+  }
+  if (waterSpark) waterSpark.opacity = 0.2 + 0.25 * (0.5 + 0.5 * Math.sin(elapsed * 1.8));
   for (const m of windowMats) if (night !== lastNight) m.emissiveIntensity = night ? 1.0 : 0.15;
   for (const m of glowMats) if (night !== lastNight) m.emissiveIntensity = night ? 1.2 : 0.2;
   if (lantern && night !== lastNight) lantern.intensity = night ? 20 : 0;
+  if (night !== lastNight) {
+    for (const c of clouds) for (const puff of c.g.children) puff.material.color.set(night ? '#39404e' : '#ffffff');
+  }
   lastNight = night;
 
   // air
