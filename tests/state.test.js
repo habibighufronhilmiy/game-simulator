@@ -18,6 +18,8 @@ import {
   fishStockValue,
   fishStockCount,
   sellFish,
+  rollGoals,
+  GOAL_POOL,
 } from '../src/state.js';
 import { FISH, EVENTS, ENDINGS } from '../src/data.js';
 
@@ -151,6 +153,25 @@ describe('tidur', () => {
     sleep();
     expect(S.energy).toBe(55);
   });
+
+  it('tidur menambah hitungan hari tanpa judi', () => {
+    S.daysSinceGamble = 1;
+    sleep();
+    expect(S.daysSinceGamble).toBe(2);
+  });
+});
+
+describe('tujuan harian', () => {
+  it('selalu 3 tujuan berbeda dan semua jenis bisa muncul', () => {
+    const seen = new Set();
+    for (let i = 0; i < 100; i++) {
+      rollGoals();
+      expect(S.goals.length).toBe(3);
+      expect(new Set(S.goals.map((g) => g.id)).size).toBe(3);
+      S.goals.forEach((g) => seen.add(g.id));
+    }
+    expect(seen.size).toBe(GOAL_POOL.length);
+  });
 });
 
 describe('simpan/muat', () => {
@@ -259,17 +280,40 @@ describe('konten', () => {
 describe('setiap ending bisa dicapai', () => {
   const cases = [
     ['hancur', () => { S.trust = 0; }],
-    ['sadar', () => { S.flags.sadar = true; S.trust = 70; S.self = 60; }],
     ['bandar', () => { S.money = 2500000; S.temptation = 80; }],
-    ['sultan', () => { S.money = 2000000; S.items.renov = true; }],
-    ['penebus', () => { S.flags.rumahJaminanLunas = true; S.trust = 60; }],
+    ['utuh', () => { S.trust = 95; S.hope = 75; S.self = 70; }],
     ['hafiz', () => { S.hope = 90; }],
-    ['utuh', () => { S.trust = 95; S.hope = 75; }],
+    ['penebus', () => { S.flags.rumahJaminanLunas = true; S.trust = 60; }],
+    ['sultan', () => { S.money = 2000000; S.items.renov = true; }],
+    ['sadar', () => { S.flags.sadar = true; S.trust = 70; S.self = 60; S.temptation = 0; S.daysSinceGamble = 5; }],
     ['biasa', () => { S.day = MAX_DAY + 1; }],
   ];
   it.each(cases)('ending %s', (id, setup) => {
     newGame();
     setup();
     expect(checkEnding(true)?.id).toBe(id);
+  });
+
+  it('ending paling sulit menang: utuh, bukan sadar', () => {
+    newGame();
+    S.flags.sadar = true;
+    S.trust = 95;
+    S.hope = 75;
+    S.self = 70;
+    S.temptation = 0;
+    S.daysSinceGamble = 5;
+    expect(checkEnding(true)?.id).toBe('utuh');
+  });
+
+  it('sadar terkunci kalau masih tinggi godaan atau baru berjudi', () => {
+    newGame();
+    S.flags.sadar = true;
+    S.trust = 80;
+    S.self = 70;
+    S.temptation = 80;
+    expect(checkEnding(true)?.id).not.toBe('sadar');
+    S.temptation = 0;
+    S.daysSinceGamble = 0;
+    expect(checkEnding(true)?.id).not.toBe('sadar');
   });
 });

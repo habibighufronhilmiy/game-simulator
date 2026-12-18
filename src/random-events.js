@@ -6,6 +6,7 @@ export const RANDOM_EVENTS = [
     id: 'r_kondangan',
     tags: ['desa'],
     weight: 2,
+    cond: (s) => s.bonds.iwan >= 1,
     lines: [
       {
         who: 'Kang Iwan',
@@ -137,6 +138,7 @@ export const RANDOM_EVENTS = [
     id: 'r_taruhan_bola',
     tags: ['judi'],
     weight: 2,
+    cond: (s) => s.bonds.iwan >= 1,
     lines: [
       {
         who: 'Kang Iwan',
@@ -216,6 +218,7 @@ export const RANDOM_EVENTS = [
     id: 'r_pengajian',
     tags: ['desa'],
     weight: 1,
+    cond: (s) => s.bonds.ustadz >= 1,
     lines: [
       {
         who: 'Ustadz',

@@ -206,7 +206,13 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (remapTarget) {
     e.preventDefault();
-    if (e.code !== 'Escape') {
+    const reserved = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Space', 'Escape'];
+    const usedByOther = Object.entries(keysCfg).some(([k, v]) => k !== remapTarget && v === e.code);
+    if (e.code === 'Escape') {
+      /* batal */
+    } else if (reserved.includes(e.code) || usedByOther) {
+      ui.toast(tr('Tombol itu sudah dipakai. Coba tombol lain.', 'That key is already used. Try another.'));
+    } else {
       keysCfg[remapTarget] = e.code;
       try {
         localStorage.setItem('ss-keys', JSON.stringify(keysCfg));
@@ -717,6 +723,7 @@ async function daduFlow() {
   S.money -= bet;
   if (win) S.money += payout;
   addTemptation(win ? 12 : 6);
+  S.daysSinceGamble = 0;
   advanceTime(20);
   if (win) {
     sfx.coin();
@@ -790,6 +797,7 @@ async function pesantrenFlow() {
     }
     addHope(5);
     addBond('ustadz', 1);
+    addTemptation(-3);
     advanceTime(60);
     await ui.playDialog([
       { who: 'Dul', text: 'Bapak! Dul geus hafal surah anyar. Bapak ngadamelkeun?', en: 'Bapak! I memorized a new surah. Will you listen?' },

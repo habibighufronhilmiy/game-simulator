@@ -22,6 +22,7 @@ function createInitial() {
     hope: 70, // harapan Dul
     self: 60, // kendali diri Bapak
     temptation: 0, // godaan judi 0..100
+    daysSinceGamble: 0,
     difficulty: 'normal',
     today: { casts: 0, phone: false, talk: false, coffee: false },
     goals: [],
@@ -67,17 +68,22 @@ export function newGame(difficulty = 'normal') {
 // ---------- tujuan harian ----------
 
 export const GOAL_POOL = [
-  { id: 'fish2', text: 'Mancing 2 ikan', textEn: 'Catch 2 fish', x: 2.8, z: 10 },
-  { id: 'work', text: 'Kerja di pasar', textEn: 'Work at the market', x: -16, z: 18 },
-  { id: 'phone', text: 'Buka HP', textEn: 'Open your phone' },
-  { id: 'talk', text: 'Ngobrol sama warga', textEn: 'Talk to a villager', x: -11, z: 17.5 },
-  { id: 'coffee', text: 'Nyetel kopi di warung', textEn: 'Get coffee at the stall', x: 13, z: -6.5 },
-  { id: 'sleep22', text: 'Tidur sebelum jam 22:00', textEn: 'Sleep before 22:00', x: -16, z: -2.8 },
+  { id: 'fish2', text: 'Mancing 2 ikan', textEn: 'Catch 2 fish', x: 2.8, z: 10, reward: 12000 },
+  { id: 'work', text: 'Kerja di pasar', textEn: 'Work at the market', x: -16, z: 18, reward: 15000 },
+  { id: 'phone', text: 'Buka HP', textEn: 'Open your phone', reward: 2000 },
+  { id: 'talk', text: 'Ngobrol sama warga', textEn: 'Talk to a villager', x: -11, z: 17.5, reward: 5000 },
+  { id: 'coffee', text: 'Nyetel kopi di warung', textEn: 'Get coffee at the stall', x: 13, z: -6.5, reward: 5000 },
+  { id: 'sleep22', text: 'Tidur sebelum jam 22:00', textEn: 'Sleep before 22:00', x: -16, z: -2.8, reward: 8000 },
 ];
 
 export function rollGoals() {
-  const start = ((S.day - 1) * 2) % GOAL_POOL.length;
-  S.goals = [0, 1, 2].map((i) => ({ ...GOAL_POOL[(start + i * 2) % GOAL_POOL.length], done: false }));
+  // acak tiga tujuan berbeda (tanpa duplikat)
+  const idx = GOAL_POOL.map((_, i) => i);
+  for (let i = idx.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [idx[i], idx[j]] = [idx[j], idx[i]];
+  }
+  S.goals = idx.slice(0, 3).map((i) => ({ ...GOAL_POOL[i], done: false }));
 }
 
 export function goalDone(id) {
@@ -95,7 +101,7 @@ export function completeGoal(id) {
   const g = S.goals.find((g) => g.id === id);
   if (!g || g.done) return null;
   g.done = true;
-  S.money += 10000;
+  S.money += g.reward ?? 10000;
   return g;
 }
 
@@ -161,6 +167,7 @@ export function normalizeSave(raw) {
     hope: num(raw.hope ?? raw.relationship, base.hope, 0, 100),
     self: num(raw.self, base.self, 0, 100),
     temptation: num(raw.temptation, 0, 0, 100),
+    daysSinceGamble: Math.round(num(raw.daysSinceGamble, 0, 0, 999)),
     difficulty: DIFFICULTIES.includes(raw.difficulty) ? raw.difficulty : 'normal',
     today: (() => {
       const t = obj(raw.today) ?? {};
@@ -302,13 +309,14 @@ export function sleep() {
     const ok = g.id === 'sleep22' ? S.clock < 22 * 60 : goalDone(g.id);
     if (ok) {
       g.done = true;
-      S.money += 10000;
+      S.money += g.reward ?? 10000;
     }
   }
   const doneTotal = S.goals.filter((g) => g.done).length;
 
   addTemptation(-5);
 
+  S.daysSinceGamble += 1;
   S.day += 1;
   S.clock = 6 * 60;
   S.energy = Math.max(20, 100 - latePenalty);
@@ -432,6 +440,7 @@ export function applyEffect(effect = {}) {
   if (effect.flag) S.flags[effect.flag] = true;
   if (effect.item) S.items[effect.item] = true;
   if (effect.bonds) addBond(effect.bonds, 1);
+  if (effect.gamble) S.daysSinceGamble = 0;
   if (effect.log) log(effect.log);
 }
 
@@ -522,10 +531,19 @@ export function recordEnding(id) {
   }
 }
 
+// Urutan prioritas akhir hari: paling sulit dulu, paling umum terakhir.
+const FINAL_ORDER = ['bandar', 'utuh', 'hafiz', 'penebus', 'sultan', 'sadar', 'biasa'];
+
 // Mengembalikan ending jika game harus berakhir, atau null.
 export function checkEnding(forceDay = false) {
   const hancurEnding = ENDINGS.find((e) => e.id === 'hancur');
   if (hancurEnding.cond(S)) return hancurEnding;
-  if (forceDay || S.day > MAX_DAY) return ENDINGS.find((e) => e.cond(S)) ?? ENDINGS[ENDINGS.length - 1];
+  if (forceDay || S.day > MAX_DAY) {
+    for (const id of FINAL_ORDER) {
+      const e = ENDINGS.find((x) => x.id === id);
+      if (e && e.cond(S)) return e;
+    }
+    return ENDINGS.find((e) => e.id === 'biasa');
+  }
   return null;
 }

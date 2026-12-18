@@ -282,6 +282,7 @@ async function spinSlot(bet) {
   else if (result[0] === result[1] || result[1] === result[2] || result[0] === result[2]) payout = Math.round(bet * 1.5);
   S.money += payout;
   addTemptation(payout ? 12 : 6);
+  S.daysSinceGamble = 0;
   if (payout) sfx.coin();
   else sfx.lose();
   if (payout) floatText(`+Rp ${fmt(payout)}`);

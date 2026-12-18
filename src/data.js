@@ -80,7 +80,7 @@ export const EVENTS = [
       {
         label: 'Iya iya... (besoknya uang dibawa ke warung)',
         labelEn: 'Yeah yeah... (next day the money goes to the warung)',
-        effect: { money: 200000, trust: -15, self: -8, temptation: 12, log: 'Bapak Ujang membawa kiriman Teteh ke warung judi.' },
+        effect: { money: 200000, trust: -15, self: -8, temptation: 12, gamble: true, log: 'Bapak Ujang membawa kiriman Teteh ke warung judi.' },
         after: [
           {
             who: 'Mang Ocit',
@@ -138,7 +138,7 @@ export const EVENTS = [
         label: 'Ikut, sekali ini aja. (Rp 50.000)',
         labelEn: 'Join, just this once. (Rp 50,000)',
         cond: (s) => s.money >= 50000,
-        effect: { money: -50000, self: -6, temptation: 10, log: 'Bapak ikut judi bandar kota dan kalah.' },
+        effect: { money: -50000, self: -6, temptation: 10, gamble: true, log: 'Bapak ikut judi bandar kota dan kalah.' },
         after: [
           {
             who: 'Mang Ocit',
@@ -328,7 +328,7 @@ export const EVENTS = [
       {
         label: 'Terima modal Rp 500.000. (rumah jadi jaminan)',
         labelEn: 'Take the Rp 500,000. (house as collateral)',
-        effect: { money: 500000, trust: -10, temptation: 20, flag: 'rumahJaminan', bonds: 'boss', log: 'Bapak menerima modal judi dengan jaminan rumah.' },
+        effect: { money: 500000, trust: -10, temptation: 20, flag: 'rumahJaminan', bonds: 'boss', gamble: true, log: 'Bapak menerima modal judi dengan jaminan rumah.' },
         after: [
           {
             who: 'Boss Judi Online',
@@ -613,7 +613,7 @@ export const ENDINGS = [
     emoji: '🕊️',
     title: 'Sadar & Harmonis',
     titleEn: 'Awake & Whole',
-    cond: (s) => s.flags.sadar && s.trust >= 60 && s.self >= 50,
+    cond: (s) => s.flags.sadar && s.trust >= 60 && s.self >= 50 && s.temptation <= 35 && s.daysSinceGamble >= 2,
     text: () => 'Bapak berhenti judi. Teteh pulang kampung tahun depan. Dul hafal 30 juz sedikit demi sedikit. Uangnya memang pas-pasan, tapi meja makan selalu penuh.',
     textEn: () => 'Bapak stops gambling. Teteh comes home next year. Dul slowly memorizes the Quran. Money is tight, but the dinner table is always full.',
   },
@@ -623,7 +623,7 @@ export const ENDINGS = [
     title: 'Bandar Baru',
     titleEn: 'The New Bookie',
     hidden: true,
-    cond: (s) => s.money - s.debt >= 2000000 && s.temptation >= 70,
+    cond: (s) => s.money - s.debt >= 1200000 && s.temptation >= 55,
     text: () => 'Uangnya banyak, tapi sumbernya busuk. Bapak sekarang punya warung sendiri... yang dipakai orang lain untuk judi. Dul berhenti membalas chat.',
     textEn: () => 'The money is big, but its source is rotten. Bapak now owns a warung... where others gamble. Dul stops replying to messages.',
   },
@@ -659,7 +659,7 @@ export const ENDINGS = [
     emoji: '🏡',
     title: 'Keluarga Utuh',
     titleEn: 'Family Whole',
-    cond: (s) => s.trust >= 90 && s.hope >= 70,
+    cond: (s) => s.trust >= 90 && s.hope >= 75 && s.self >= 65,
     text: () => 'Tidak ada rumah baru, tidak ada mobil. Yang ada: Teteh percaya penuh, Dul bangga, dan Bapak belajar berhenti. Kadang itu sudah lebih dari cukup.',
     textEn: () => 'No new house, no car. What there is: Teteh fully trusts him, Dul is proud, and Bapak learned to stop. Sometimes that is more than enough.',
   },
