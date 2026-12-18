@@ -34,8 +34,8 @@ Di HP: joystick kiri bawah untuk jalan, geser layar untuk melihat sekeliling, to
 ## Isi game
 
 - Dunia 3D mini (kamera orang pertama): rumah, kolam mancing, warung kopi, pasar, pesantren.
-- HP dengan 5 aplikasi: Chat, Toko, Judi Online, Bank (pinjol), Jurnal.
-- Hotbar 1–4 (HP, pancing, kopi, uang) yang benar-benar tampil di tangan.
+- HP berbentuk aplikasi (beranda ikon): Chat, Toko, Judi Online, Bank (pinjol), Jurnal, Bantuan.
+- Hotbar 8 slot (HP, pancing, kopi, uang, kitab, kelapa, ikan, tas); tiap item bisa dipakai lewat E.
 - Aktivitas: mancing (mini-game 2 fase: timing + tarik ikan), judi dadu & slot, kopi, kerja harian di pasar, tidur.
 - Tiga meter hubungan: kepercayaan Teteh, harapan Dul, kendali diri Bapak.
 - Meter godaan judi: menang menaikkan lebih banyak daripada kalah; mancing/kerja menurunkannya.

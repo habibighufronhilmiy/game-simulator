@@ -25,6 +25,7 @@ import {
   addBond,
   sellFish,
   fishStockValue,
+  fishStockCount,
   completeGoal,
   goalDone,
   rollGoals,
@@ -229,7 +230,7 @@ addEventListener('keydown', (e) => {
   }
   if (e.code === keysCfg.interact) tryInteract();
   if (e.code === keysCfg.phone) togglePhone();
-  const slotIdx = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
+  const slotIdx = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8'].indexOf(e.code);
   if (slotIdx >= 0) ui.selectSlot(ui.HOTBAR[slotIdx]);
   if (e.code === 'Escape') {
     const phone = document.getElementById('phone-layer');
@@ -411,7 +412,7 @@ function togglePhone() {
   if (!started || ended) return;
   if (document.getElementById('dialog-layer').classList.contains('open')) return;
   if (document.getElementById('mg-layer').classList.contains('open')) return;
-  ui.openPhone('chat');
+  ui.openPhone('home');
 }
 
 function tryInteract() {
@@ -420,8 +421,54 @@ function tryInteract() {
     interact(near.id);
     return;
   }
-  // tidak ada objek di dekat: slot HP bisa dipakai lewat E
-  if (ui.getSelected() === 'phone') togglePhone();
+  useSelected();
+}
+
+// Memakai item hotbar saat tidak ada objek di dekat.
+function useSelected() {
+  const item = ui.getSelected();
+  if (item === 'phone') {
+    togglePhone();
+  } else if (item === 'rod') {
+    ui.toast(tr('Dekati kolam untuk memancing.', 'Get close to the pond to fish.'));
+  } else if (item === 'cup') {
+    if (S.bag.coffee > 0) {
+      S.bag.coffee -= 1;
+      S.energy = Math.min(100, S.energy + 20);
+      sfx.click();
+      ui.toast(tr('Kopi diminum. +20 energi.', 'Coffee drunk. +20 energy.'));
+    } else {
+      ui.toast(tr('Belum punya kopi. Beli di warung.', 'No coffee yet. Buy it at the warung.'));
+    }
+  } else if (item === 'money') {
+    ui.openPhone('bank');
+  } else if (item === 'kitab') {
+    if (S.today.read) {
+      ui.toast(tr('Sudah baca hari ini.', 'Already read today.'));
+      return;
+    }
+    S.today.read = true;
+    addSelf(2);
+    ui.toast(tr('Baca kitab sebentar. +2 kendali diri.', 'Read for a bit. +2 self-control.'));
+  } else if (item === 'coconut') {
+    if (S.bag.coconut > 0) {
+      S.bag.coconut -= 1;
+      S.energy = Math.min(100, S.energy + 10);
+      sfx.click();
+      ui.toast(tr('Kelapa muda diminum. +10 energi.', 'Fresh coconut drunk. +10 energy.'));
+    } else {
+      ui.toast(tr('Belum ada kelapa. Panjat pohon kelapa.', 'No coconuts yet. Climb the coconut tree.'));
+    }
+  } else if (item === 'fish') {
+    ui.toast(
+      tr(
+        `${fishStockCount()} ekor di keranjang, nilai Rp ${fmt(fishStockValue())}`,
+        `${fishStockCount()} fish in the basket, worth Rp ${fmt(fishStockValue())}`
+      )
+    );
+  } else if (item === 'bag') {
+    ui.openPhone('jurnal');
+  }
 }
 
 // ---------- alur interaksi ----------
@@ -645,11 +692,12 @@ async function kelapaFlow() {
     [{ who: '', text: 'Pohon kelapa tinggi menjulang.', en: 'The coconut palm towers above.' }],
     [
       { label: tr('Panjat & jual kelapa (Rp 10.000)', 'Climb & sell coconuts (Rp 10,000)'), sub: tr('-8 energi', '-8 energy') },
+      { label: tr('Bawa pulang 2 kelapa', 'Take home 2 coconuts'), sub: tr('minum nanti dari hotbar', 'drink later from hotbar') },
       { label: tr('Minum kelapa muda (+15 energi)', 'Drink fresh coconut (+15 energy)') },
       { label: tr('Balik', 'Leave') },
     ]
   );
-  if (i === 2) return;
+  if (i === 3) return;
   if (i === 0) {
     if (S.energy < 8) {
       await ui.playDialog([{ who: '', text: 'Tidak kuat memanjat hari ini.', en: 'Not strong enough to climb today.' }]);
@@ -661,6 +709,9 @@ async function kelapaFlow() {
     sfx.coin();
     ui.floatText('+Rp 10.000');
     await ui.playDialog([{ who: '', text: 'Turun membawa kelapa. Laku Rp 10.000.', en: 'Down with coconuts. Sold for Rp 10,000.' }]);
+  } else if (i === 1) {
+    S.bag.coconut += 2;
+    await ui.playDialog([{ who: '', text: 'Dua kelapa dibawa pulang. Minum dari hotbar nomor 6.', en: 'Two coconuts brought home. Drink them from hotbar slot 6.' }]);
   } else {
     S.energy = Math.min(100, S.energy + 15);
     advanceTime(15);
@@ -729,6 +780,7 @@ async function warungFlow() {
       [{ who: 'Mang Ocit', text: 'Eh Aa Ujang! Nyetel kopi heula, atawa dadu?', en: 'Eh Aa Ujang! Coffee first, or dice?' }],
       [
         { label: 'Nyetel kopi (Rp 10.000)', en: 'Order coffee (Rp 10,000)', sub: tr('+20 energi', '+20 energy') },
+        { label: 'Kopi bungkus (Rp 8.000)', en: 'Coffee to go (Rp 8,000)', sub: tr('simpan di tas', 'keep it for later') },
         { label: 'Main dadu', en: 'Play dice', sub: tr('menang dibayar 1,8x', 'wins pay 1.8x') },
         { label: 'Ngobrol', en: 'Chat' },
         {
@@ -738,7 +790,7 @@ async function warungFlow() {
         { label: 'Balik', en: 'Leave' },
       ]
     );
-    if (i === 4) return;
+    if (i === 5) return;
     if (i === 0) {
       if (S.money < 10000) {
         await ui.playDialog([{ who: 'Mang Ocit', text: 'Duitna teu aya euy. Mancing heula atuh!', en: 'No money, euy. Go fishing first!' }]);
@@ -755,7 +807,24 @@ async function warungFlow() {
           en: 'Hot coffee! More spirit; less fortune is a later problem.',
         },
       ]);
+    } else if (i === 1) {
+      if (S.money < 8000) {
+        await ui.playDialog([{ who: 'Mang Ocit', text: 'Duitna kurang, Aa.', en: 'Not enough money, Aa.' }]);
+        continue;
+      }
+      S.money -= 8000;
+      S.bag.coffee += 1;
+      sfx.click();
+      await ui.playDialog([
+        {
+          who: 'Mang Ocit',
+          text: 'Kopi bungkus! Minum na mun capek, tina hotbar nomor 3.',
+          en: 'Coffee to go! Drink it when tired, from hotbar slot 3.',
+        },
+      ]);
     } else if (i === 2) {
+      await daduFlow();
+    } else if (i === 3) {
       S.today.talk = true;
       addTemptation(-2);
       addBond('ocit', 1);
@@ -772,7 +841,7 @@ async function warungFlow() {
         },
       ];
       await ui.playDialog([lines[Math.floor(Math.random() * lines.length)]]);
-    } else if (i === 3) {
+    } else if (i === 4) {
       if (S.warungToday) {
         await ui.playDialog([{ who: 'Mang Ocit', text: 'Hari ini sudah bantu. Istirahat atuh.', en: 'You already helped today. Rest.' }]);
         continue;
@@ -791,8 +860,6 @@ async function warungFlow() {
       ui.floatText('+Rp 30.000');
       await ui.playDialog([{ who: 'Mang Ocit', text: 'Warung rame! Ieu upahna. Nuhun, Aa.', en: 'Busy warung! Here is your pay. Thanks, Aa.' }]);
       continue;
-    } else {
-      await daduFlow();
     }
   }
 }
@@ -888,7 +955,7 @@ async function rumahFlow() {
       },
     ]);
   } else if (i === 1) {
-    ui.openPhone('chat');
+    ui.openPhone('home');
   }
 }
 

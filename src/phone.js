@@ -18,26 +18,10 @@ export function initPhone(app) {
     <div id="phone">
       <div id="phone-head"></div>
       <div id="phone-body"></div>
-      <div id="phone-tabs">
-        <button data-tab="chat">💬<span>Chat</span></button>
-        <button data-tab="toko">🛒<span>Toko</span></button>
-        <button data-tab="judi">🎰<span>Judi</span></button>
-        <button data-tab="bank">🏦<span>Bank</span></button>
-        <button data-tab="jurnal">📔<span>Jurnal</span></button>
-        <button data-tab="bantuan">❓<span>Bantuan</span></button>
-        <button data-tab="tutup">✕<span>Tutup</span></button>
-      </div>
     </div>`;
   app.appendChild(layer);
   body = layer.querySelector('#phone-body');
   head = layer.querySelector('#phone-head');
-  layer.querySelectorAll('#phone-tabs button').forEach((b) => {
-    b.addEventListener('click', () => {
-      const tab = b.dataset.tab;
-      if (tab === 'tutup') closePhone();
-      else render(tab);
-    });
-  });
   layer.addEventListener('click', (e) => {
     if (e.target === layer) closePhone();
   });
@@ -47,7 +31,7 @@ export function isPhoneOpen() {
   return layer.classList.contains('open');
 }
 
-export function openPhone(tab = 'chat') {
+export function openPhone(tab = 'home') {
   layer.classList.add('open');
   S.today.phone = true;
   sfx.open();
@@ -58,74 +42,79 @@ export function closePhone() {
   layer.classList.remove('open');
 }
 
-function render(tab = 'chat') {
+const APPS = () => [
+  ['chat', '💬', tr('Chat', 'Chat')],
+  ['toko', '🛒', tr('Toko', 'Shop')],
+  ['judi', '🎰', tr('Judi', 'Casino')],
+  ['bank', '🏦', tr('Bank', 'Bank')],
+  ['jurnal', '📔', tr('Jurnal', 'Journal')],
+  ['bantuan', '❓', tr('Bantuan', 'Help')],
+];
+
+function render(tab = 'home') {
   head.innerHTML = `
-    <span>SundaPhone</span>
+    <span>${tab === 'home' ? 'SundaPhone' : (APPS().find((a) => a[0] === tab)?.[2] ?? 'SundaPhone')}</span>
     <span>${tr('Hari', 'Day')} ${S.day} · ${fmtClock()} · 🔋</span>`;
-  layer.querySelectorAll('#phone-tabs button').forEach((b) => {
-    const labels = {
-      chat: tr('Chat', 'Chat'),
-      toko: tr('Toko', 'Shop'),
-      judi: tr('Judi', 'Casino'),
-      bank: tr('Bank', 'Bank'),
-      jurnal: tr('Jurnal', 'Journal'),
-      bantuan: tr('Bantuan', 'Help'),
-      tutup: tr('Tutup', 'Close'),
-    };
-    b.querySelector('span').textContent = labels[b.dataset.tab];
-  });
+  if (tab === 'home') {
+    body.innerHTML = `<div class="phone-home">${APPS()
+      .map(([id, ico, name]) => `<button class="phone-app" data-app="${id}"><span>${ico}</span><small>${name}</small></button>`)
+      .join('')}</div>`;
+    body.querySelectorAll('[data-app]').forEach((b) => b.addEventListener('click', () => render(b.dataset.app)));
+    return;
+  }
+  const back = `<button id="phone-back">← ${tr('Beranda', 'Home')}</button>`;
   if (tab === 'chat') {
-    body.innerHTML = renderChat();
+    body.innerHTML = back + renderChat();
     bindCall();
-  }
-  if (tab === 'toko') {
-    body.innerHTML = renderShop();
+  } else if (tab === 'toko') {
+    body.innerHTML = back + renderShop();
     bindShop();
-  }
-  if (tab === 'judi') {
-    body.innerHTML = renderSlot();
+  } else if (tab === 'judi') {
+    body.innerHTML = back + renderSlot();
     bindSlot();
-  }
-  if (tab === 'bank') {
-    body.innerHTML = renderBank();
+  } else if (tab === 'bank') {
+    body.innerHTML = back + renderBank();
     bindBank();
+  } else if (tab === 'jurnal') {
+    body.innerHTML = back + renderJournal();
+  } else if (tab === 'bantuan') {
+    body.innerHTML = back + renderHelp();
   }
-  if (tab === 'jurnal') {
-    const col = Object.entries(S.collection || {});
-    body.innerHTML = `
-      <div class="app-title">📔 ${tr('Jurnal Bapak', "Bapak's Journal")}</div>
-      <div class="journal">${[...S.log]
-        .reverse()
-        .map((l) => `<p>${l}</p>`)
-        .join('')}</div>
-      <div class="shop-section">🐟 ${tr('Koleksi Ikan', 'Fish Collection')}</div>
-      ${
-        col.length
-          ? col
-              .map(([name, n]) => {
-                const f = FISH.find((x) => x.name === name);
-                return `<div class="shop-row"><div><b>${tr(name, f?.nameEn)}</b></div><span>×${n}</span></div>`;
-              })
-              .join('')
-          : `<p class="legal-note">${tr('Belum ada ikan yang tercatat.', 'No fish recorded yet.')}</p>`
-      }
-      <div class="shop-section">🎣 ${tr('Skill Mancing', 'Fishing Skill')}</div>
-      <div class="shop-row">
-        <div><b>${tr('Level', 'Level')} ${1 + Math.floor((S.skill?.fishing ?? 0) / 5)}</b>
-        <small>${S.skill?.fishing ?? 0} ${tr('tangkapan', 'catches')}</small></div>
-      </div>
-      <div class="shop-section">🤝 ${tr('Ikatan', 'Bonds')}</div>
-      ${Object.entries(S.bonds ?? {})
-        .map(([k, v]) => {
-          const names = { ocit: 'Mang Ocit', iwan: 'Kang Iwan', asep: 'Kang Asep', ustadz: 'Ustadz', boss: tr('Boss Judi', 'Gambling Boss') };
-          return `<div class="shop-row"><div><b>${names[k] ?? k}</b></div><span>${v > 0 ? '❤️'.repeat(Math.min(v, 5)) : '·'}</span></div>`;
-        })
-        .join('')}`;
-  }
-  if (tab === 'bantuan') {
-    body.innerHTML = renderHelp();
-  }
-  body.scrollTop = body.scrollHeight;
+  body.querySelector('#phone-back')?.addEventListener('click', () => render('home'));
+  body.scrollTop = 0;
+}
+
+function renderJournal() {
+  const col = Object.entries(S.collection || {});
+  return `
+    <div class="app-title">📔 ${tr('Jurnal Bapak', "Bapak's Journal")}</div>
+    <div class="journal">${[...S.log]
+      .reverse()
+      .map((l) => `<p>${l}</p>`)
+      .join('')}</div>
+    <div class="shop-section">🐟 ${tr('Koleksi Ikan', 'Fish Collection')}</div>
+    ${
+      col.length
+        ? col
+            .map(([name, n]) => {
+              const f = FISH.find((x) => x.name === name);
+              return `<div class="shop-row"><div><b>${tr(name, f?.nameEn)}</b></div><span>×${n}</span></div>`;
+            })
+            .join('')
+        : `<p class="legal-note">${tr('Belum ada ikan yang tercatat.', 'No fish recorded yet.')}</p>`
+    }
+    <div class="shop-section">🎣 ${tr('Skill Mancing', 'Fishing Skill')}</div>
+    <div class="shop-row">
+      <div><b>${tr('Level', 'Level')} ${1 + Math.floor((S.skill?.fishing ?? 0) / 5)}</b>
+      <small>${S.skill?.fishing ?? 0} ${tr('tangkapan', 'catches')}</small></div>
+    </div>
+    <div class="shop-section">🤝 ${tr('Ikatan', 'Bonds')}</div>
+    ${Object.entries(S.bonds ?? {})
+      .map(([k, v]) => {
+        const names = { ocit: 'Mang Ocit', iwan: 'Kang Iwan', asep: 'Kang Asep', ustadz: 'Ustadz', boss: tr('Boss Judi', 'Gambling Boss') };
+        return `<div class="shop-row"><div><b>${names[k] ?? k}</b></div><span>${v > 0 ? '❤️'.repeat(Math.min(v, 5)) : '·'}</span></div>`;
+      })
+      .join('')}`;
 }
 
 function renderChat() {

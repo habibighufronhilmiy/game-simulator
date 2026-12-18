@@ -33,10 +33,10 @@ await clearDialogs();
 // HP -> tab bantuan (onboarding meter)
 await page.keyboard.press('p');
 await page.waitForTimeout(300);
-await page.click('#phone-tabs button[data-tab="bantuan"]');
+await page.click('[data-app="bantuan"]');
 await page.waitForTimeout(250);
 console.log('Tab bantuan berisi meter:', (await page.textContent('#phone-body')).includes('Kendali diri'));
-await page.click('#phone-tabs button[data-tab="tutup"]');
+await page.keyboard.press('p');
 await page.waitForTimeout(200);
 
 // jalan ke pasar (menghindari zona Kang Iwan)

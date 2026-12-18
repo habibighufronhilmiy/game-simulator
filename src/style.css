@@ -145,7 +145,7 @@ body::after {
 }
 
 body.touch #prompt {
-  bottom: 205px;
+  bottom: 260px;
 }
 
 /* ---------- hotbar ---------- */
@@ -195,6 +195,9 @@ body.touch #prompt {
 
 body.touch #hotbar {
   bottom: 150px;
+  width: 200px;
+  flex-wrap: wrap;
+  justify-content: center;
 }
 
 body.touch #hotbar button {
@@ -202,6 +205,14 @@ body.touch #hotbar button {
   height: 44px;
   font-size: 18px;
   border-radius: 10px;
+}
+
+body.touch #prompt {
+  bottom: 260px;
+}
+
+body.touch #toast {
+  bottom: 310px;
 }
 
 #toast {
@@ -410,33 +421,51 @@ body.touch #hotbar button {
   padding: 14px;
 }
 
-#phone-tabs {
-  display: flex;
-  background: #151311;
-  border-top: 1px solid #2a2622;
+/* beranda HP berbentuk ikon aplikasi */
+.phone-home {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  padding: 6px 2px;
 }
 
-#phone-tabs button {
-  flex: 1;
-  background: none;
+.phone-app {
+  background: #fff;
   border: none;
-  color: #b9a88f;
-  font-size: 17px;
-  padding: 8px 0 10px;
-  cursor: pointer;
+  border-radius: 16px;
+  padding: 14px 6px 10px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 5px;
   font-family: inherit;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
 
-#phone-tabs button span {
-  font-size: 9px;
+.phone-app span {
+  font-size: 30px;
 }
 
-#phone-tabs button:hover {
-  color: var(--accent);
+.phone-app small {
+  font-size: 11px;
+  color: #4a3d2c;
+  font-weight: 700;
+}
+
+.phone-app:hover {
+  background: #fff7ea;
+}
+
+#phone-back {
+  background: none;
+  border: none;
+  color: #6a5c48;
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 0 0 10px;
+  cursor: pointer;
+  font-family: inherit;
 }
 
 .app-title {

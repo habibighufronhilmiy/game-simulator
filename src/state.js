@@ -24,7 +24,8 @@ function createInitial() {
     temptation: 0, // godaan judi 0..100
     daysSinceGamble: 0,
     difficulty: 'normal',
-    today: { casts: 0, phone: false, talk: false, coffee: false, harvest: false, feed: false, pet: false, coconut: false, rest: 0 },
+    today: { casts: 0, phone: false, talk: false, coffee: false, harvest: false, feed: false, pet: false, coconut: false, rest: 0, read: false },
+    bag: { coffee: 0, coconut: 0 },
     goals: [],
     debt: 0,
     debtDueDay: 0,
@@ -181,7 +182,12 @@ export function normalizeSave(raw) {
         pet: !!t.pet,
         coconut: !!t.coconut,
         rest: Math.max(0, Math.round(num(t.rest, 0, 0, 9))),
+        read: !!t.read,
       };
+    })(),
+    bag: (() => {
+      const b = obj(raw.bag) ?? {};
+      return { coffee: Math.round(num(b.coffee, 0, 0, 99)), coconut: Math.round(num(b.coconut, 0, 0, 99)) };
     })(),
     goals: Array.isArray(raw.goals)
       ? raw.goals
@@ -331,7 +337,7 @@ export function sleep() {
   S.callToday = false;
   const roll = Math.random();
   S.weather = roll < 0.55 ? 'cerah' : roll < 0.8 ? 'mendung' : 'hujan';
-  S.today = { casts: 0, phone: false, talk: false, coffee: false, harvest: false, feed: false, pet: false, coconut: false, rest: 0 };
+  S.today = { casts: 0, phone: false, talk: false, coffee: false, harvest: false, feed: false, pet: false, coconut: false, rest: 0, read: false };
   rollGoals();
   save();
 

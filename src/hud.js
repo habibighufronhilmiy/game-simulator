@@ -5,7 +5,7 @@ import { tr } from './i18n.js';
 // HUD, prompt, toast, joystick sentuh, dan hotbar item.
 
 export const moveInput = { x: 0, y: 0 };
-export const HOTBAR = ['phone', 'rod', 'cup', 'money'];
+export const HOTBAR = ['phone', 'rod', 'cup', 'money', 'kitab', 'coconut', 'fish', 'bag'];
 let selected = 'rod';
 
 export function getSelected() {
@@ -86,7 +86,7 @@ export function initHUD(app, handlers = {}) {
   hotbar.innerHTML = HOTBAR.map(
     (slot, i) =>
       `<button data-slot="${slot}" class="${slot === selected ? 'active' : ''}" aria-label="Slot ${i + 1}">
-        <b>${i + 1}</b><span>${['📱', '🎣', '☕', '💵'][i]}</span>
+        <b>${i + 1}</b><span>${['📱', '🎣', '☕', '💵', '📖', '🥥', '🐟', '👝'][i]}</span>
       </button>`
   ).join('');
   app.appendChild(hotbar);
