@@ -35,9 +35,10 @@ Status pekerjaan besar. `[x]` selesai, `[ ]` belum.
 
 ## Fase 3 — polish dan rilis
 
-- [ ] Aset 3D low-poly (Kenney/Quaternius) + interior
-- [ ] Musik sungguhan (kecapi/suling) + azan penanda waktu
-- [ ] Gabungkan geometri / InstancedMesh, uji 30 fps di Android kelas bawah
-- [ ] Aksesibilitas lengkap: remap tombol, mode buta warna (aria-live sudah ada)
-- [ ] Multi save slot + pengaturan gamepad
-- [ ] Play Store: cek kebijakan judi simulasi, putuskan monetisasi
+- [ ] Aset 3D low-poly (Kenney/Quaternius) + interior rumah/pesantren
+- [~] Musik: petikan kecapi & suling prosedural sudah ada; azan butuh rekaman asli
+- [x] Gabungkan geometri statis per material (draw call turun)
+- [ ] Uji 30 fps di Android kelas bawah (butuh perangkat)
+- [x] Aksesibilitas: remap tombol, mode buta warna, aria-live
+- [ ] Multi save slot + pengaturan gamepad (gamepad dasar sudah ada)
+- [x] Play Store: kebijakan judi simulasi & keputusan monetisasi didokumentasikan

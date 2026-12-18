@@ -471,6 +471,8 @@ export function openPause({
   sfxVol,
   bigText,
   reduceMotion,
+  colorblind,
+  keys,
   lang,
   onSens,
   onMute,
@@ -479,6 +481,8 @@ export function openPause({
   onSfx,
   onBigText,
   onReduceMotion,
+  onColorblind,
+  onRemap,
   onLang,
   onExport,
   onImport,
@@ -519,6 +523,15 @@ export function openPause({
       <label class="pause-row check">
         <input type="checkbox" id="pause-motion" ${reduceMotion ? 'checked' : ''}> ${tr('Kurangi gerakan', 'Reduce motion')}
       </label>
+      <div class="pause-row">${tr('Tombol', 'Keys')}
+        <div class="key-row">
+          <button id="remap-interact">${tr('Interaksi', 'Interact')}: ${keys.interact}</button>
+          <button id="remap-phone">${tr('HP', 'Phone')}: ${keys.phone}</button>
+        </div>
+      </div>
+      <label class="pause-row check">
+        <input type="checkbox" id="pause-cb" ${colorblind ? 'checked' : ''}> ${tr('Mode buta warna', 'Colorblind mode')}
+      </label>
       <button id="pause-resume" class="primary">${tr('Lanjut', 'Resume')}</button>
       <div class="pause-actions">
         <button id="pause-menu">${tr('Simpan & Menu', 'Save & Menu')}</button>
@@ -540,6 +553,9 @@ export function openPause({
   pauseLayer.querySelector('#pause-sound').addEventListener('change', (e) => onMute(!e.target.checked));
   pauseLayer.querySelector('#pause-bigtext').addEventListener('change', (e) => onBigText(e.target.checked));
   pauseLayer.querySelector('#pause-motion').addEventListener('change', (e) => onReduceMotion(e.target.checked));
+  pauseLayer.querySelector('#pause-cb').addEventListener('change', (e) => onColorblind(e.target.checked));
+  pauseLayer.querySelector('#remap-interact').addEventListener('click', () => onRemap('interact'));
+  pauseLayer.querySelector('#remap-phone').addEventListener('click', () => onRemap('phone'));
   pauseLayer.querySelector('#pause-resume').addEventListener('click', closePause);
   pauseLayer.querySelector('#pause-menu').addEventListener('click', onMenu);
   pauseLayer.querySelector('#pause-export').addEventListener('click', onExport);

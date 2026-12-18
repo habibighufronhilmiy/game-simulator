@@ -55,3 +55,21 @@ butuh Android Studio/SDK dan akun Play Console.
   (Saweria/Trakteer) paling mudah lewat link di menu, bukan pembayaran dalam app.
 - Google meminta target API level terbaru tiap tahun; Android Studio akan menampilkan itu.
 - Performa di HP kelas bawah belum diukur: coba matikan bayangan kalau terasa berat.
+
+## Kebijakan judi simulasi & keputusan monetisasi
+
+- Game menampilkan **judi simulasi** (dadu, slot) dengan uang fiktif, tanpa uang
+  sungguhan dan tanpa pembelian. Google Play umumnya mengizinkan ini, tapi isi
+  kuesioner content rating dengan jujur (biasanya remaja/17+). Jangan pernah
+  menyambungkan uang sungguhan atau hadiah nyata ke judinya.
+- Iklan layanan judi tidak boleh ditampilkan. Kalau nanti memakai AdMob, blokir
+  kategori judi di pengaturan kontennya.
+- Cek aturan terbaru sebelum rilis karena kebijakan Play bisa berubah.
+
+Rekomendasi monetisasi (diputuskan):
+
+1. Rilis **gratis tanpa iklan** dulu: rating lebih aman dan pemain lebih nyaman.
+2. **Link donasi** (Saweria/Trakteer) di menu jeda.
+3. Kalau ada peminat, jual **kosmetik atau DLC cerita**, bukan pay-to-win, dan
+   jangan taruh iklan di tengah gameplay.
+

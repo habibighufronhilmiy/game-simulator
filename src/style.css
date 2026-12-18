@@ -1110,6 +1110,8 @@ body.touch #touch-controls {
   border-radius: 18px;
   padding: 24px;
   width: min(380px, 90vw);
+  max-height: 92vh;
+  overflow-y: auto;
   color: var(--text);
   display: flex;
   flex-direction: column;
@@ -1145,6 +1147,35 @@ body.touch #touch-controls {
   accent-color: var(--accent);
   width: 18px;
   height: 18px;
+}
+
+.key-row {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.key-row button {
+  background: var(--panel2);
+  color: var(--text);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.key-row button:hover {
+  border-color: var(--accent);
+}
+
+/* palet ramah buta warna (deuteranopia) */
+body.cb {
+  --money: #6ab0f2;
+  --accent2: #6ab0f2;
+  --danger: #f2a93b;
 }
 
 .pause-row select {

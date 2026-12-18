@@ -152,6 +152,34 @@ const keys = {};
 let yaw = 0;
 let pitch = -0.05;
 let sens = 1;
+// tombol bisa diubah pemain
+const keysCfg = { interact: 'KeyE', phone: 'KeyP' };
+try {
+  Object.assign(keysCfg, JSON.parse(localStorage.getItem('ss-keys') || '{}'));
+} catch {
+  /* storage diblokir */
+}
+let remapTarget = null;
+const keyLabel = (code) => String(code).replace(/^Key/, '').replace(/^Digit/, '').replace('Space', 'Spasi');
+
+// warna ramah buta warna
+let colorblind = false;
+try {
+  colorblind = localStorage.getItem('ss-cb') === '1';
+} catch {
+  /* storage diblokir */
+}
+function applyColorblind(v) {
+  colorblind = v;
+  document.body.classList.toggle('cb', v);
+  try {
+    localStorage.setItem('ss-cb', v ? '1' : '0');
+  } catch {
+    /* storage diblokir */
+  }
+}
+applyColorblind(colorblind);
+
 try {
   sens = Number(localStorage.getItem('ss-sens')) || 1;
 } catch {
@@ -176,8 +204,22 @@ function clampPitch() {
 addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (e.repeat) return;
-  if (e.code === 'KeyE') tryInteract();
-  if (e.code === 'KeyP') togglePhone();
+  if (remapTarget) {
+    e.preventDefault();
+    if (e.code !== 'Escape') {
+      keysCfg[remapTarget] = e.code;
+      try {
+        localStorage.setItem('ss-keys', JSON.stringify(keysCfg));
+      } catch {
+        /* storage diblokir */
+      }
+      ui.toast(tr('Tombol diganti.', 'Key changed.'));
+    }
+    remapTarget = null;
+    return;
+  }
+  if (e.code === keysCfg.interact) tryInteract();
+  if (e.code === keysCfg.phone) togglePhone();
   const slotIdx = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
   if (slotIdx >= 0) ui.selectSlot(ui.HOTBAR[slotIdx]);
   if (e.code === 'Escape') {
@@ -258,6 +300,11 @@ addEventListener('mousemove', (e) => {
   }
 });
 
+function beginRemap(target) {
+  remapTarget = target;
+  ui.toast(tr('Tekan tombol baru...', 'Press the new key...'));
+}
+
 function openPause() {
   if (!started || ended) return;
   const vols = getVolumes();
@@ -269,6 +316,8 @@ function openPause() {
     sfxVol: vols.sfx,
     bigText,
     reduceMotion,
+    colorblind,
+    keys: { interact: keyLabel(keysCfg.interact), phone: keyLabel(keysCfg.phone) },
     lang: getLang(),
     onSens: (v) => {
       sens = v;
@@ -284,6 +333,11 @@ function openPause() {
     onSfx: (v) => setVolume('sfx', v),
     onBigText: (v) => applyBigText(v),
     onReduceMotion: (v) => applyReduceMotion(v),
+    onColorblind: (v) => applyColorblind(v),
+    onRemap: (target) => {
+      ui.closePause();
+      beginRemap(target);
+    },
     onLang: (l) => {
       setLang(l);
       ui.closePause();
@@ -896,7 +950,7 @@ function updateNear() {
       near = it;
     }
   }
-  ui.setPrompt(near ? `E · ${tr(near.label, near.labelEn)}` : null);
+  ui.setPrompt(near ? `${keyLabel(keysCfg.interact)} · ${tr(near.label, near.labelEn)}` : null);
 }
 
 function updateHint() {  let hint = '';

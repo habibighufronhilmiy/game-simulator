@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { M, waterTex, canvasTex } from './textures.js';
 import { npc, cat, chicken } from './npcs.js';
 
@@ -32,8 +33,15 @@ export function setWeather(w) {
 }
 
 // ---------- util ----------
+const matCache = new Map();
+
 function std(color, opts = {}) {
-  return new THREE.MeshStandardMaterial({ color, roughness: 0.9, metalness: 0, ...opts });
+  // satu material per kombinasi warna/opsi supaya mesh bisa digabung nanti
+  const key = `${color}|${JSON.stringify(opts)}`;
+  if (matCache.has(key)) return matCache.get(key);
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.9, metalness: 0, ...opts });
+  matCache.set(key, m);
+  return m;
 }
 
 function box(parent, w, h, d, material, x, y, z, ry = 0) {
@@ -612,7 +620,48 @@ export function buildWorld(scene) {
     rings.push({ obj: ring, mat, phase: Math.random() * 6, mode: 'ring' });
   }
 
+  // optimasi draw call: gabung mesh statis yang materialnya sama
+  optimizeScene(scene);
+
   return { interactables, colliders };
+}
+
+// Menggabungkan mesh statis per material supaya draw call jauh lebih sedikit.
+// Yang dianimasikan (pohon, NPC, ring, ikan, awan, hujan, jendela) dilewati.
+function optimizeScene(scene) {
+  scene.updateMatrixWorld(true);
+  const skip = new Set();
+  for (const s of sway) skip.add(s.obj);
+  for (const r of rings) skip.add(r.obj);
+  for (const c of clouds) skip.add(c.g);
+  for (const w of wander) skip.add(w.obj);
+  if (fish) skip.add(fish);
+  if (rain) skip.add(rain);
+  const keepMat = new Set([...windowMats, ...glowMats]);
+
+  const buckets = new Map();
+  scene.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh) return;
+    if (Array.isArray(o.material) || keepMat.has(o.material)) return;
+    for (let p = o; p; p = p.parent) if (skip.has(p)) return;
+    const geo = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrixWorld);
+    if (!geo.attributes.uv) {
+      geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
+    }
+    if (!buckets.has(o.material)) buckets.set(o.material, []);
+    buckets.get(o.material).push({ geo, mesh: o, cast: o.castShadow, recv: o.receiveShadow });
+  });
+
+  for (const [material, list] of buckets) {
+    if (list.length < 2) continue;
+    const merged = mergeGeometries(list.map((l) => l.geo), false);
+    if (!merged) continue;
+    const mesh = new THREE.Mesh(merged, material);
+    mesh.castShadow = list.some((l) => l.cast);
+    mesh.receiveShadow = list.some((l) => l.recv);
+    scene.add(mesh);
+    for (const l of list) l.mesh.removeFromParent();
+  }
 }
 
 // ---------- animasi & waktu ----------

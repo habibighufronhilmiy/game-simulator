@@ -111,6 +111,60 @@ function bird() {
   setTimeout(() => tone({ freq: f + 250, dur: 0.09, type: 'sine', gain: 0.018, slide: -150, bus: 'music' }), 110);
 }
 
+// petikan seperti kecapi (Karplus-Strong)
+function pluck(freq, dur = 1.4, gain = 0.04) {
+  if (muted) return;
+  try {
+    const c = ac();
+    const sr = c.sampleRate;
+    const len = Math.floor(sr * dur);
+    const buf = c.createBuffer(1, len, sr);
+    const data = buf.getChannelData(0);
+    const period = Math.max(2, Math.floor(sr / freq));
+    for (let i = 0; i < period; i++) data[i] = Math.random() * 2 - 1;
+    for (let i = period; i < len; i++) {
+      const a = data[i - period];
+      const b = i - period - 1 >= 0 ? data[i - period - 1] : 0;
+      data[i] = 0.996 * 0.5 * (a + b);
+    }
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    const g = c.createGain();
+    g.gain.value = gain;
+    src.connect(g).connect(bus(c, 'music'));
+    src.start();
+  } catch {
+    /* audio opsional */
+  }
+}
+
+// nada tiup lembut seperti suling
+function flute(freq, dur = 1.6, gain = 0.018) {
+  if (muted) return;
+  try {
+    const c = ac();
+    const o = c.createOscillator();
+    o.type = 'sine';
+    o.frequency.value = freq;
+    const lfo = c.createOscillator();
+    lfo.frequency.value = 5;
+    const lfoGain = c.createGain();
+    lfoGain.gain.value = 4;
+    lfo.connect(lfoGain).connect(o.frequency);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0, c.currentTime);
+    g.gain.linearRampToValueAtTime(gain, c.currentTime + 0.09);
+    g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
+    o.connect(g).connect(bus(c, 'music'));
+    o.start();
+    lfo.start();
+    o.stop(c.currentTime + dur);
+    lfo.stop(c.currentTime + dur);
+  } catch {
+    /* audio opsional */
+  }
+}
+
 function cricket() {
   for (let i = 0; i < 3; i++) {
     setTimeout(() => tone({ freq: 4200, dur: 0.025, type: 'sine', gain: 0.006, bus: 'music' }), i * 80);
@@ -121,9 +175,11 @@ function scheduleAmbience() {
   if (!ambienceOn) return;
   if (!muted) {
     const night = mood === 'night';
-    const base = PENTA[Math.floor(Math.random() * PENTA.length)] / (night ? 4 : 2);
-    tone({ freq: base, dur: 3.2, type: 'sine', gain: night ? 0.015 : 0.02, bus: 'music' });
-    setTimeout(() => tone({ freq: base * 1.5, dur: 2.4, type: 'sine', gain: 0.012, bus: 'music' }), 700);
+    const n1 = PENTA[Math.floor(Math.random() * PENTA.length)] / (night ? 4 : 2);
+    const n2 = PENTA[Math.floor(Math.random() * PENTA.length)];
+    pluck(n1, 1.8, night ? 0.03 : 0.045);
+    setTimeout(() => flute(n1 * 1.5, 1.8, night ? 0.012 : 0.018), 500);
+    setTimeout(() => pluck(n2 / 2, 1.4, 0.03), 1500);
     if (night) {
       if (Math.random() < 0.6) setTimeout(cricket, 1000 + Math.random() * 2000);
     } else if (Math.random() < 0.4) {
