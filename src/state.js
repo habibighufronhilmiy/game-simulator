@@ -440,6 +440,7 @@ export function applyEffect(effect = {}) {
   if (effect.flag) S.flags[effect.flag] = true;
   if (effect.item) S.items[effect.item] = true;
   if (effect.bonds) addBond(effect.bonds, 1);
+  if (effect.fish) S.fishStock[effect.fish] = (S.fishStock[effect.fish] || 0) + 1;
   if (effect.gamble) S.daysSinceGamble = 0;
   if (effect.log) log(effect.log);
 }
@@ -511,6 +512,28 @@ export function speedMult() {
 // ---------- meta (lintas permainan) ----------
 
 const META_KEY = 'sunda-meta-v1';
+const PAST_RANDOM_KEY = 'sunda-past-random-v1';
+
+// event acak yang sudah pernah dilihat di run sebelumnya (untuk NG+)
+export function pastRandomSeen() {
+  try {
+    return JSON.parse(localStorage.getItem(PAST_RANDOM_KEY)) || [];
+  } catch {
+    return [];
+  }
+}
+
+export function rememberRandomSeen(id) {
+  const list = pastRandomSeen();
+  if (list.includes(id)) return;
+  list.push(id);
+  if (list.length > 300) list.shift();
+  try {
+    localStorage.setItem(PAST_RANDOM_KEY, JSON.stringify(list));
+  } catch {
+    /* storage diblokir */
+  }
+}
 
 export function metaEndings() {
   try {

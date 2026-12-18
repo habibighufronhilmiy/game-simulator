@@ -24,6 +24,7 @@ export function initPhone(app) {
         <button data-tab="judi">🎰<span>Judi</span></button>
         <button data-tab="bank">🏦<span>Bank</span></button>
         <button data-tab="jurnal">📔<span>Jurnal</span></button>
+        <button data-tab="bantuan">❓<span>Bantuan</span></button>
         <button data-tab="tutup">✕<span>Tutup</span></button>
       </div>
     </div>`;
@@ -68,6 +69,7 @@ function render(tab = 'chat') {
       judi: tr('Judi', 'Casino'),
       bank: tr('Bank', 'Bank'),
       jurnal: tr('Jurnal', 'Journal'),
+      bantuan: tr('Bantuan', 'Help'),
       tutup: tr('Tutup', 'Close'),
     };
     b.querySelector('span').textContent = labels[b.dataset.tab];
@@ -120,6 +122,9 @@ function render(tab = 'chat') {
         })
         .join('')}`;
   }
+  if (tab === 'bantuan') {
+    body.innerHTML = renderHelp();
+  }
   body.scrollTop = body.scrollHeight;
 }
 
@@ -155,6 +160,24 @@ function bindCall() {
     toast(tr('Kalian menelepon 10 menit. Teteh ketawa.', 'You talked for 10 minutes. Teteh laughed.'));
     render('chat');
   });
+}
+
+function renderHelp() {
+  return `
+    <div class="app-title">❓ ${tr('Bantuan', 'Help')}</div>
+    <div class="shop-section">${tr('Meter', 'Meters')}</div>
+    <div class="help-item"><b>❤️ ${tr('Kepercayaan Teteh', 'Teteh trust')}</b><span>${tr('Turun kalau bohong atau berjudi, naik kalau jujur dan peduli.', 'Falls when you lie or gamble, rises when you are honest and caring.')}</span></div>
+    <div class="help-item"><b>🎓 ${tr('Harapan Dul', 'Dul hope')}</b><span>${tr('Naik kalau Bapak memperhatikan pesantren dan keluarga.', 'Rises when Bapak cares for the pesantren and the family.')}</span></div>
+    <div class="help-item"><b>🧠 ${tr('Kendali diri', 'Self-control')}</b><span>${tr('Naik dari ibadah, kerja, dan menolak judi.', 'Rises from prayer, work, and refusing to gamble.')}</span></div>
+    <div class="help-item"><b>🎲 ${tr('Godaan judi', 'Gambling urge')}</b><span>${tr('Naik saat berjudi (menang lebih banyak), turun saat mancing, kerja, atau ngobrol.', 'Rises when gambling (more on wins), falls when fishing, working, or chatting.')}</span></div>
+    <div class="help-item"><b>⚡ ${tr('Energi', 'Energy')}</b><span>${tr('Untuk mancing dan kerja. Tidur mengisi, kopi menambah.', 'For fishing and work. Sleep refills, coffee adds.')}</span></div>
+    <div class="shop-section">${tr('Kontrol', 'Controls')}</div>
+    <p class="legal-note">WASD / panah: ${tr('jalan', 'move')} · mouse: ${tr('lihat', 'look')} · E: ${tr('interaksi', 'interact')} · P: HP · 1-4: hotbar · Esc: ${tr('jeda', 'pause')}</p>
+    <div class="shop-section">${tr('Tips', 'Tips')}</div>
+    <p class="legal-note">${tr(
+      'Kerja pasar sekali sehari. Jual ikan di pasar (harga naik-turun). Kopi Rp 10.000 menambah energi. Tidur sebelum jam 22:00 menghindari penalti energi.',
+      'Work at the market once a day. Sell fish at the market (prices fluctuate). Coffee costs Rp 10,000 for energy. Sleeping before 22:00 avoids the energy penalty.'
+    )}</p>`;
 }
 
 function renderShop() {

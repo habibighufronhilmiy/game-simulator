@@ -21,7 +21,7 @@ Status pekerjaan besar. `[x]` selesai, `[ ]` belum.
 
 ## Fase 2 — konten dan replay
 
-- [ ] 60+ event acak bertag (baru 20, sistem pemilihan bertimbang sudah jalan)
+- [ ] 60+ event acak bertag (baru 32, sistem pemilihan bertimbang + prioritas event belum pernah dilihat untuk NG+)
 - [ ] Alur karakter penuh (sudah ada ikatan + event khusus tiap karakter)
 - [x] 3 aktivitas baru: jual ikan harga naik-turun, ojek, jaga warung
 - [x] Agensi keluarga: kirim uang, telepon Teteh, kunjungi Dul

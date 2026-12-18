@@ -27,6 +27,8 @@ import {
   completeGoal,
   goalDone,
   rollGoals,
+  pastRandomSeen,
+  rememberRandomSeen,
 } from './state.js';
 import { EVENTS, RANDOM_EVENTS, fmt } from './data.js';
 import * as ui from './ui.js';
@@ -862,8 +864,10 @@ async function maybeEvent() {
   if (S.randomDay === S.day || S.day < 2) return;
   const pool = RANDOM_EVENTS.filter((e) => !S.randomSeen.includes(e.id) && (!e.cond || e.cond(S)));
   if (!pool.length) return;
+  const past = pastRandomSeen();
   const weight = (e) => {
     let w = e.weight ?? 1;
+    if (past.includes(e.id)) w *= 0.35; // NG+: utamakan event yang belum pernah dilihat
     if (e.tags?.includes('judi')) w *= 1 + S.temptation / 40;
     if (e.tags?.includes('keluarga')) w *= 1 + (100 - S.trust) / 70;
     if (e.tags?.includes('utang')) w *= S.debt > 0 ? 2.5 : 0.5;
@@ -884,6 +888,7 @@ async function maybeEvent() {
     await playEvent(chosen);
     S.randomDay = S.day;
     S.randomSeen.push(chosen.id);
+    rememberRandomSeen(chosen.id);
   } finally {
     eventBusy = false;
     save();

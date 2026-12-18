@@ -143,6 +143,7 @@ describe('tidur', () => {
   it('biaya harian dipotong dan dilaporkan', () => {
     S.day = 4;
     S.money = 100000;
+    S.goals = []; // isolasi dari hadiah tujuan harian
     const r = sleep();
     expect(r.totalCost).toBe(20000);
     expect(S.money).toBe(80000);

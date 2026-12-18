@@ -1,9 +1,3 @@
-// Tes browser untuk CI (butuh Playwright, tidak jadi dependency):
-//   npm i --no-save playwright
-//   npx playwright install chromium
-//   npm run build && npx vite preview --port 5173 &
-//   node tests/browser.smoke.mjs
-
 import { chromium } from 'playwright';
 
 const errors = [];
@@ -28,9 +22,6 @@ await page.evaluate(() => localStorage.clear());
 await page.reload({ waitUntil: 'networkidle' });
 await page.waitForTimeout(400);
 
-// layar boot hilang setelah render
-console.log('Boot hilang:', !(await page.evaluate(() => !!document.getElementById('boot'))));
-
 // pilih kesulitan lalu mulai
 await page.click('#start-diff [data-diff="ganas"]');
 await page.click('#start-new');
@@ -39,7 +30,16 @@ const diff = await page.evaluate(() => JSON.parse(localStorage.getItem('sunda-si
 console.log('Kesulitan tersimpan:', diff);
 await clearDialogs();
 
-// jalan ke pasar: sedikit selatan, lalu barat
+// HP -> tab bantuan (onboarding meter)
+await page.keyboard.press('p');
+await page.waitForTimeout(300);
+await page.click('#phone-tabs button[data-tab="bantuan"]');
+await page.waitForTimeout(250);
+console.log('Tab bantuan berisi meter:', (await page.textContent('#phone-body')).includes('Kendali diri'));
+await page.click('#phone-tabs button[data-tab="tutup"]');
+await page.waitForTimeout(200);
+
+// jalan ke pasar (menghindari zona Kang Iwan)
 await page.keyboard.down('s');
 await page.waitForTimeout(600);
 await page.keyboard.up('s');
@@ -52,9 +52,12 @@ await page.keyboard.press('e');
 await page.waitForTimeout(350);
 const menu = (await page.textContent('#dialog-box')).replace(/\s+/g, ' ');
 console.log('Menu pasar lengkap:', menu.includes('Jual ikan') && menu.includes('Ngojek'));
+await page.screenshot({ path: 'shot-market.png' });
+// tutup menu (tombol terakhir = Balik)
 const buttons = await page.$$('.choices button');
 if (buttons.length) await buttons[buttons.length - 1].click();
 await page.waitForTimeout(300);
+console.log('Dialog masih terbuka setelah pasar:', await page.evaluate(() => document.getElementById('dialog-layer').classList.contains('open')));
 
 // jalan ke rumah lewat jalan utama yang bebas pohon
 await page.keyboard.down('d');
@@ -71,14 +74,13 @@ await page.waitForTimeout(400);
 await page.keyboard.up('w');
 await page.waitForTimeout(250);
 console.log('Prompt rumah:', JSON.stringify(await page.textContent('#prompt')));
-
-// tidur -> rekap harian
 await page.keyboard.press('e');
 await page.waitForTimeout(350);
 await page.click('.choices button'); // Tidur
 await page.waitForTimeout(600);
 const recap = await page.evaluate(() => !!document.querySelector('.recap-card'));
 console.log('Rekap tampil:', recap);
+await page.screenshot({ path: 'shot-recap2.png' });
 if (recap) {
   await page.click('#recap-next');
   await page.waitForTimeout(400);

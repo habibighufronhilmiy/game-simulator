@@ -431,4 +431,275 @@ export const RANDOM_EVENTS = [
       { label: 'Cukup dinikmati dari tepi.', labelEn: 'Just enjoy it from the bank.', effect: { self: 2 } },
     ],
   },
+  {
+    id: 'r_foto_keluarga',
+    tags: ['keluarga'],
+    weight: 2,
+    lines: [
+      {
+        who: '',
+        text: 'Saat membersihkan lemari, Bapak menemukan foto lama: Teteh, Dul kecil, dan Bapak tersenyum di depan rumah.',
+        en: 'While cleaning the cupboard, Bapak finds an old photo: Teteh, little Dul, and Bapak smiling in front of the house.',
+      },
+    ],
+    choices: [
+      {
+        label: 'Pasang di dinding.',
+        labelEn: 'Hang it on the wall.',
+        effect: { trust: 4, hope: 3 },
+        after: [{ who: '', text: 'Rumah terasa sedikit lebih hangat.', en: 'The house feels a little warmer.' }],
+      },
+      { label: 'Simpan lagi di lemari.', labelEn: 'Keep it in the cupboard.', effect: {} },
+    ],
+  },
+  {
+    id: 'r_dul_prestasi',
+    tags: ['keluarga'],
+    weight: 2,
+    lines: [
+      {
+        who: 'Ustadz (telepon)',
+        text: 'Bapak Ujang! Dul juara lomba tahfiz tingkat kecamatan. Bapak datang ke pengumuman?',
+        en: 'Bapak Ujang! Dul won the district memorization contest. Will you come to the ceremony?',
+      },
+    ],
+    choices: [
+      {
+        label: 'Datang ke pengumuman.',
+        labelEn: 'Go to the ceremony.',
+        effect: { hope: 8, trust: 2, energy: -5 },
+        after: [{ who: 'Dul', text: 'Bapak datang! Dul tadi gugup, tapi ayeuna senang.', en: 'You came! I was nervous, but now I am happy.' }],
+      },
+      { label: 'Bilang sibuk, nanti ditanya hasilnya.', labelEn: 'Say you are busy, ask later.', effect: { hope: -5 } },
+    ],
+  },
+  {
+    id: 'r_teteh_marah',
+    tags: ['keluarga', 'judi'],
+    weight: 2,
+    cond: (s) => s.temptation >= 40,
+    lines: [
+      {
+        who: 'Teteh Rina (WA)',
+        text: 'Aa... Teteh nempo aplikasi judi di HP Dul. Teteh teh hayang terang: Aa masih maen?',
+        en: 'Aa... I saw a gambling app on Dul\'s phone. Tell me honestly: are you still playing?',
+      },
+    ],
+    choices: [
+      {
+        label: 'Minta maaf dan hapus aplikasinya.',
+        labelEn: 'Apologize and delete the app.',
+        effect: { trust: 8, self: 5, temptation: -12 },
+        after: [{ who: 'Teteh Rina', text: 'Teteh percaya deui. Ulah diulang, Aa.', en: 'I believe you again. Do not repeat it, Aa.' }],
+      },
+      { label: 'Bilang bukan punya Bapak.', labelEn: 'Say it is not yours.', effect: { trust: -10, self: -4 } },
+    ],
+  },
+  {
+    id: 'r_dul_izin_pulang',
+    tags: ['keluarga'],
+    weight: 2,
+    lines: [
+      {
+        who: 'Dul (WA)',
+        text: 'Bapak, Dul boleh pulang sehari? Tapi Dul dikirim uang rokok buat dijemput...',
+        en: 'Bapak, may I come home for a day? But I was told I need money for the ride...',
+      },
+    ],
+    choices: [
+      {
+        label: 'Jemput Dul dengan motor.',
+        labelEn: 'Pick Dul up on the scooter.',
+        cond: (s) => s.items.motor,
+        effect: { hope: 8, energy: -8 },
+        after: [{ who: 'Dul', text: 'Motor Bapak wangi bensin, tapi Dul senang!', en: 'Your scooter smells like gasoline, but I am happy!' }],
+      },
+      {
+        label: 'Kirim Rp 20.000 buat ongkos.',
+        labelEn: 'Send Rp 20,000 for the ride.',
+        cond: (s) => s.money >= 20000,
+        effect: { money: -20000, hope: 5 },
+      },
+      { label: 'Bilang lain waktu.', labelEn: 'Say another time.', effect: { hope: -4 } },
+    ],
+  },
+  {
+    id: 'r_paket_taiwan',
+    tags: ['keluarga'],
+    weight: 1,
+    lines: [
+      {
+        who: '',
+        text: 'Paket dari Taiwan datang: baju baru untuk Bapak, titipan Teteh.',
+        en: 'A package from Taiwan arrives: a new shirt for Bapak, sent by Teteh.',
+      },
+    ],
+    choices: [
+      { label: 'Pakai bajunya.', labelEn: 'Wear the shirt.', effect: { trust: 5 } },
+      {
+        label: 'Jual bajunya.',
+        labelEn: 'Sell the shirt.',
+        effect: { money: 30000, trust: -4 },
+      },
+    ],
+  },
+  {
+    id: 'r_blt_desa',
+    tags: ['desa', 'utang'],
+    weight: 1,
+    cond: (s) => s.money < 60000,
+    lines: [
+      {
+        who: 'Pak RW',
+        text: 'Ujang, ada bantuan desa buat warga yang kesulitan. Bawa KTP ke balai, Rp 50rb.',
+        en: 'Ujang, there is village aid for struggling residents. Bring your ID to the office, Rp 50k.',
+      },
+    ],
+    choices: [
+      {
+        label: 'Ambil bantuannya.',
+        labelEn: 'Take the aid.',
+        effect: { money: 50000, trust: 1 },
+        after: [{ who: 'Pak RW', text: 'Ieu hak maneh, ulah dihambur-hamburkeun.', en: 'This is your right. Do not waste it.' }],
+      },
+      { label: 'Malu, biarkan orang lain saja.', labelEn: 'Too ashamed, let others have it.', effect: { self: 2 } },
+    ],
+  },
+  {
+    id: 'r_banjir_ikan',
+    tags: ['kejutan'],
+    weight: 1,
+    lines: [
+      {
+        who: '',
+        text: 'Hujan deras semalam membuat ikan naik ke saluran air dekat rumah.',
+        en: 'Last night\'s heavy rain brought fish up into the water channel near the house.',
+      },
+    ],
+    choices: [
+      {
+        label: 'Tangkap ikan di got.',
+        labelEn: 'Catch fish in the ditch.',
+        effect: { energy: -8, fish: 'Ikan Sepat' },
+        after: [{ who: '', text: 'Dapat sepat beberapa ekor. Lumayan!', en: 'A few gourami caught. Not bad!' }],
+      },
+      { label: 'Biarkan, nanti becek.', labelEn: 'Leave it, too muddy.', effect: {} },
+    ],
+  },
+  {
+    id: 'r_lomba_warung',
+    tags: ['desa'],
+    weight: 1,
+    lines: [
+      {
+        who: 'Mang Ocit',
+        text: 'Aa, malem ieu aya lomba karaoke di warung. Hadiahna Rp 50rb! Sok ikut!',
+        en: 'Aa, there is a karaoke contest at the warung tonight. Prize Rp 50k! Join!',
+      },
+    ],
+    choices: [
+      {
+        label: 'Ikut nyanyi.',
+        labelEn: 'Join and sing.',
+        effect: { self: 4, energy: -5 },
+        after: [
+          {
+            who: 'Mang Ocit',
+            text: 'Suarana teu bageur, tapi berani! Hadiah hiburan Rp 10rb.',
+            en: 'Your voice is not great, but you are brave! Consolation prize: Rp 10k.',
+          },
+        ],
+      },
+      { label: 'Nonton saja sambil ngopi.', labelEn: 'Just watch with coffee.', effect: { money: -10000, temptation: -2 } },
+    ],
+  },
+  {
+    id: 'r_hp_ketinggalan',
+    tags: ['judi'],
+    weight: 1,
+    cond: (s) => s.temptation >= 50,
+    lines: [
+      {
+        who: '',
+        text: 'HP Bapak ketinggalan di warung. Mang Ocit menyimpannya... tapi layarnya masih menyala di aplikasi judi.',
+        en: 'Bapak left his phone at the warung. Mang Ocit kept it... but the screen is still on the gambling app.',
+      },
+    ],
+    choices: [
+      {
+        label: 'Hapus aplikasinya sekarang.',
+        labelEn: 'Delete the app right now.',
+        effect: { self: 5, temptation: -15 },
+      },
+      {
+        label: 'Buka cepat-cepat sebelum dilihat orang.',
+        labelEn: 'Open it quickly before anyone sees.',
+        effect: { temptation: 8, trust: -2 },
+      },
+    ],
+  },
+  {
+    id: 'r_teman_ngutang',
+    tags: ['utang'],
+    weight: 2,
+    lines: [
+      {
+        who: 'Kang Iwan',
+        text: 'Aa, kuring keur keperluan pisan. Nginjeum 20rb heula, isukan dibalikeun.',
+        en: 'Aa, I really need something. Lend me 20k, I will return it tomorrow.',
+      },
+    ],
+    choices: [
+      {
+        label: 'Pinjamkan Rp 20.000.',
+        labelEn: 'Lend Rp 20,000.',
+        cond: (s) => s.money >= 20000,
+        effect: { money: -20000, trust: 3, bonds: 'iwan' },
+        after: [{ who: 'Kang Iwan', text: 'Nuhun Aa! Isukan kuring balikeun.', en: 'Thanks Aa! I will return it tomorrow.' }],
+      },
+      { label: 'Nolak halus.', labelEn: 'Gently refuse.', effect: { trust: -1 } },
+    ],
+  },
+  {
+    id: 'r_surat_teteh',
+    tags: ['keluarga'],
+    weight: 2,
+    lines: [
+      {
+        who: 'Teteh Rina (surat)',
+        text: 'Aa, Teteh titip surat lewat Dul. Teteh capek, tapi Teteh henteu nyerah. Nya Aa?',
+        en: 'Aa, I sent a letter through Dul. I am tired, but I am not giving up. You too?',
+      },
+    ],
+    choices: [
+      {
+        label: 'Balas surat dengan tulisan tangan.',
+        labelEn: 'Write back by hand.',
+        effect: { trust: 6, hope: 2 },
+        after: [{ who: '', text: 'Bapak menulis lama, lalu menaruh surat di bawah bantal Dul.', en: 'Bapak writes for a long time, then leaves the letter under Dul\'s pillow.' }],
+      },
+      { label: 'Baca lalu simpan.', labelEn: 'Read it and keep it.', effect: { trust: 1 } },
+    ],
+  },
+  {
+    id: 'r_kotak_amal',
+    tags: ['desa'],
+    weight: 1,
+    lines: [
+      {
+        who: '',
+        text: 'Kotak amal pembangunan musala lewat di depan rumah.',
+        en: 'A donation box for the musala repairs passes by the house.',
+      },
+    ],
+    choices: [
+      {
+        label: 'Isi Rp 10.000.',
+        labelEn: 'Put in Rp 10,000.',
+        cond: (s) => s.money >= 10000,
+        effect: { money: -10000, self: 3, hope: 1 },
+      },
+      { label: 'Bilang tidak ada uang.', labelEn: 'Say you have nothing.', effect: {} },
+    ],
+  },
 ];

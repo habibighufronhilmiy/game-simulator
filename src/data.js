@@ -47,6 +47,11 @@ export const EVENTS = [
         text: 'Hotbar 1-4: HP, pancing, kopi, uang. Esc untuk jeda. Coba mancing dulu di kolam, euy!',
         en: 'Hotbar 1-4: phone, rod, coffee, money. Esc pauses. Try fishing at the pond first, euy!',
       },
+      {
+        who: 'Bapak Ujang',
+        text: 'Meter di atas: ❤️ Teteh, 🎓 Dul, 🧠 kendali diri, 🎲 godaan judi. Jangan sampai ❤️ habis atau utang membengkak!',
+        en: 'Top meters: ❤️ Teteh, 🎓 Dul, 🧠 self-control, 🎲 gambling urge. Do not let ❤️ run out or debt explode!',
+      },
     ],
   },
   {
