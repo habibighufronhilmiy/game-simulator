@@ -1,0 +1,104 @@
+# Sunda Simulator
+
+Life sim komedi Indonesia: Bapak Ujang pengangguran (mancing & judi), Teteh Rina jadi TKI, Dul mondok di pesantren. 14 hari, pilihan sendiri, 4 ending.
+
+## Cara main
+
+```powershell
+npm install
+npm run dev      # buka http://localhost:5173
+```
+
+Build produksi:
+
+```powershell
+npm run build
+npm run preview
+```
+
+Jangan buka `index.html` langsung lewat file:// — game perlu dev server/preview karena memakai ES module.
+
+## Kontrol
+
+| Aksi | Keyboard |
+| --- | --- |
+| Jalan | WASD / panah |
+| Lihat sekeliling | Gerakkan mouse (klik layar dulu) |
+| Interaksi | E |
+| Buka HP | P |
+| Jeda / pengaturan | Esc |
+| Lanjut dialog | Klik / Spasi |
+
+Di HP: joystick kiri bawah untuk jalan, geser layar untuk melihat sekeliling, tombol E dan 📱 kanan bawah.
+
+## Isi game
+
+- Dunia 3D mini (kamera orang pertama): rumah, kolam mancing, warung kopi, pasar, pesantren.
+- HP dengan 5 aplikasi: Chat, Toko, Judi Online, Bank (pinjol), Jurnal.
+- Hotbar 1–4 (HP, pancing, kopi, uang) yang benar-benar tampil di tangan.
+- Aktivitas: mancing (mini-game 2 fase: timing + tarik ikan), judi dadu & slot, kopi, kerja harian di pasar, tidur.
+- Ekonomi: uang, energi, hubungan dengan Teteh, utang pinjol, kiriman TKI tiap 7 hari.
+- 17+ event cerita + pilihan, tutorial hari pertama, hint harian, 5 ending, koleksi ikan.
+- Musik latar & ambience prosedural (WebAudio), efek suara, getar kamera, angka uang melayang.
+- Menu jeda (Esc): sensitivitas, kualitas grafis, bahasa (ID/EN), volume musik & efek, teks besar, ekspor/impor save, kembali ke menu.
+- Dua bahasa: Indonesia dan Inggris (teks cerita & UI).
+- Dukungan gamepad (stik kiri jalan, stik kanan lihat, A interaksi, Start jeda).
+- PWA: bisa di-install di HP (manifest + service worker + ikon).
+- Autosave di localStorage tiap 10 detik dan setiap ganti hari.
+
+## Publish ke Play Store
+
+Lihat [`docs/PLAYSTORE.md`](docs/PLAYSTORE.md) (langkah build AAB) dan [`PRIVACY.md`](PRIVACY.md)
+(kebijakan privasi yang wajib ditautkan di Play Console). Ikon aplikasi ada di
+`public/icons/`, screenshot untuk listing di `docs/screenshots/`.
+
+## Teknologi
+
+- Three.js (render 3D) + Vite (build/dev server) + vite-plugin-pwa
+- WebAudio untuk suara, localStorage untuk save
+- HTML/CSS/JS murni, tanpa server dan database
+
+## Tes
+
+```powershell
+npm test        # tes unit logika game (Vitest)
+```
+
+CI di GitHub Actions menjalankan tes + build otomatis (`.github/workflows/ci.yml`).
+
+## Struktur
+
+```
+index.html
+vite.config.js
+public/icons/           ikon PWA (svg + png 192/512/maskable)
+src/
+  main.js     loop game, kamera FPP, interaksi, event
+  world.js    dunia 3D + pencahayaan waktu + animasi
+  textures.js tekstur & material prosedural
+  npcs.js     NPC dan hewan
+  player.js   karakter & gerak
+  viewmodel.js tangan orang pertama & barang yang dipegang
+  ui.js       dialog, mini-game, layar awal/ending, menu jeda
+  hud.js      HUD, prompt, toast, joystick
+  phone.js    HP dalam game (chat, toko, judi, bank, jurnal)
+  audio.js    efek suara & musik WebAudio
+  i18n.js     bahasa Indonesia / Inggris
+  state.js    state, ekonomi, simpan/muat
+  data.js     konten: event cerita, toko, ending
+  style.css
+tests/
+  state.test.js
+  browser.smoke.mjs
+docs/
+  PLAYSTORE.md
+  screenshots/
+```
+
+## Lisensi
+
+MIT (lihat `LICENSE`).
+
+## Catatan
+
+Versi ini adalah versi web yang bisa langsung dimainkan. Rencananya nanti bisa dipindah ke Godot 4 untuk export Android/desktop native; aset 3D-nya masih primitif dan bisa diganti model low-poly.

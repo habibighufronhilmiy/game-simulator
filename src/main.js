@@ -1,0 +1,785 @@
+import * as THREE from 'three';
+import './style.css';
+import { buildWorld, updateWorld } from './world.js';
+import { Player } from './player.js';
+import {
+  S,
+  MAX_DAY,
+  newGame,
+  load,
+  save,
+  sleep,
+  advanceTime,
+  pickFish,
+  fishValue,
+  speedMult,
+  checkEnding,
+  applyEffect,
+  storageError,
+  recordEnding,
+} from './state.js';
+import { EVENTS, fmt } from './data.js';
+import * as ui from './ui.js';
+import { isMuted, setMuted, sfx, startAmbience, stopAmbience, getVolumes, setVolume } from './audio.js';
+import { ViewModel } from './viewmodel.js';
+import { tr, getLang, setLang } from './i18n.js';
+
+// ---------- setup 3D ----------
+
+const app = document.getElementById('app');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+} catch {
+  const el = document.createElement('div');
+  el.id = 'webgl-fallback';
+  el.innerHTML = '😢 Browser ini tidak mendukung WebGL.<br>Coba Chrome/Firefox terbaru atau aktifkan akselerasi grafis.';
+  document.body.appendChild(el);
+  throw new Error('WebGL tidak tersedia');
+}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.domElement.style.touchAction = 'none';
+app.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 300);
+camera.rotation.order = 'YXZ';
+const { interactables, colliders } = buildWorld(scene);
+const player = new Player(scene);
+player.group.visible = false; // kamera orang pertama
+scene.add(camera);
+const viewmodel = new ViewModel(camera);
+
+// kualitas grafis (bisa diubah di menu jeda)
+let quality = 'high';
+try {
+  quality = localStorage.getItem('ss-quality') || (matchMedia('(pointer: coarse)').matches ? 'low' : 'high');
+} catch {
+  /* storage diblokir */
+}
+
+function applyQuality(q) {
+  quality = q;
+  try {
+    localStorage.setItem('ss-quality', q);
+  } catch {
+    /* storage diblokir */
+  }
+  renderer.shadowMap.enabled = q === 'high';
+  renderer.setPixelRatio(q === 'high' ? Math.min(window.devicePixelRatio, 2) : 1);
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  scene.traverse((o) => {
+    if (!o.material) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    mats.forEach((m) => (m.needsUpdate = true));
+  });
+}
+applyQuality(quality);
+
+// ukuran teks besar (aksesibilitas)
+let bigText = false;
+try {
+  bigText = localStorage.getItem('ss-bigtext') === '1';
+} catch {
+  /* storage diblokir */
+}
+function applyBigText(v) {
+  bigText = v;
+  document.body.classList.toggle('big-text', v);
+  try {
+    localStorage.setItem('ss-bigtext', v ? '1' : '0');
+  } catch {
+    /* storage diblokir */
+  }
+}
+applyBigText(bigText);
+
+addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ---------- state runtime ----------
+
+let started = false;
+let ended = false;
+let flowBusy = false;
+let eventBusy = false;
+let near = null;
+let warnedStorage = false;
+let stepT = 0;
+let padInteract = false;
+let padPause = false;
+const keys = {};
+
+// kamera FPP
+let yaw = 0;
+let pitch = -0.05;
+let sens = 1;
+try {
+  sens = Number(localStorage.getItem('ss-sens')) || 1;
+} catch {
+  /* storage diblokir */
+}
+const PITCH_MIN = -1.15;
+const PITCH_MAX = 0.75;
+
+// getar kamera saat kejadian besar
+let shakeT = 0;
+let shakeMag = 1;
+function shake(mag = 1) {
+  shakeT = 0.35;
+  shakeMag = mag;
+}
+
+function clampPitch() {
+  pitch = Math.max(PITCH_MIN, Math.min(PITCH_MAX, pitch));
+}
+
+addEventListener('keydown', (e) => {
+  keys[e.code] = true;
+  if (e.repeat) return;
+  if (e.code === 'KeyE') tryInteract();
+  if (e.code === 'KeyP') togglePhone();
+  const slotIdx = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
+  if (slotIdx >= 0) ui.selectSlot(ui.HOTBAR[slotIdx]);
+  if (e.code === 'Escape') {
+    const phone = document.getElementById('phone-layer');
+    if (phone.classList.contains('open')) {
+      ui.closePhone();
+      return;
+    }
+    if (ui.isPauseOpen()) {
+      ui.closePause();
+      return;
+    }
+    if (document.getElementById('dialog-layer').classList.contains('open')) return;
+    if (document.getElementById('mg-layer').classList.contains('open')) return;
+    openPause();
+  }
+});
+addEventListener('keyup', (e) => {
+  keys[e.code] = false;
+});
+
+// lihat sekeliling: pointer lock di desktop, drag di canvas, geser di HP
+const canvas = renderer.domElement;
+canvas.addEventListener('click', () => {
+  if (!started || ended || ui.isBusy()) return;
+  if (document.pointerLockElement !== canvas) {
+    try {
+      canvas.requestPointerLock?.();
+    } catch {
+      /* browser bisa menolak; drag tetap jalan */
+    }
+  }
+});
+
+let dragging = false;
+let dragX = 0;
+let dragY = 0;
+canvas.addEventListener('mousedown', (e) => {
+  dragging = true;
+  dragX = e.clientX;
+  dragY = e.clientY;
+});
+addEventListener('mouseup', () => (dragging = false));
+
+let lookId = null;
+let lookX = 0;
+let lookY = 0;
+canvas.addEventListener('pointerdown', (e) => {
+  if (e.pointerType !== 'touch') return;
+  lookId = e.pointerId;
+  lookX = e.clientX;
+  lookY = e.clientY;
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== lookId) return;
+  yaw -= (e.clientX - lookX) * 0.006 * sens;
+  pitch -= (e.clientY - lookY) * 0.006 * sens;
+  clampPitch();
+  lookX = e.clientX;
+  lookY = e.clientY;
+});
+canvas.addEventListener('pointerup', (e) => {
+  if (e.pointerId === lookId) lookId = null;
+});
+canvas.addEventListener('pointercancel', () => (lookId = null));
+
+addEventListener('mousemove', (e) => {
+  if (document.pointerLockElement === canvas) {
+    yaw -= e.movementX * 0.0022 * sens;
+    pitch -= e.movementY * 0.0022 * sens;
+    clampPitch();
+  } else if (dragging) {
+    yaw -= (e.clientX - dragX) * 0.005 * sens;
+    pitch -= (e.clientY - dragY) * 0.005 * sens;
+    clampPitch();
+    dragX = e.clientX;
+    dragY = e.clientY;
+  }
+});
+
+function openPause() {
+  if (!started || ended) return;
+  const vols = getVolumes();
+  ui.openPause({
+    sens,
+    muted: isMuted(),
+    quality,
+    musicVol: vols.music,
+    sfxVol: vols.sfx,
+    bigText,
+    lang: getLang(),
+    onSens: (v) => {
+      sens = v;
+      try {
+        localStorage.setItem('ss-sens', String(v));
+      } catch {
+        /* storage diblokir */
+      }
+    },
+    onMute: (m) => setMuted(m),
+    onQuality: (q) => applyQuality(q),
+    onMusic: (v) => setVolume('music', v),
+    onSfx: (v) => setVolume('sfx', v),
+    onBigText: (v) => applyBigText(v),
+    onLang: (l) => {
+      setLang(l);
+      ui.closePause();
+      openPause();
+    },
+    onExport: exportSave,
+    onImport: importSave,
+    onMenu: returnToMenu,
+  });
+}
+
+function exportSave() {
+  save();
+  const blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `sunda-simulator-hari-${S.day}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function importSave(text) {
+  try {
+    const data = JSON.parse(text);
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('bukan save');
+    localStorage.setItem('sunda-simulator-v1', JSON.stringify(data));
+    ui.closePause();
+    started = false;
+    startGame(true);
+    ui.toast(tr('Save berhasil diimpor.', 'Save imported.'));
+  } catch {
+    ui.toast(tr('File save tidak valid.', 'Invalid save file.'));
+  }
+}
+
+function returnToMenu() {
+  save();
+  ui.closePause();
+  ui.closePhone();
+  started = false;
+  ended = false;
+  stopAmbience();
+  ui.showStart(startGame);
+}
+
+function togglePhone() {
+  const phone = document.getElementById('phone-layer');
+  if (phone.classList.contains('open')) {
+    ui.closePhone();
+    return;
+  }
+  if (!started || ended) return;
+  if (document.getElementById('dialog-layer').classList.contains('open')) return;
+  if (document.getElementById('mg-layer').classList.contains('open')) return;
+  ui.openPhone('chat');
+}
+
+function tryInteract() {
+  if (!started || ended || flowBusy || ui.isBusy() || !near) return;
+  interact(near.id);
+}
+
+// ---------- alur interaksi ----------
+
+async function interact(id) {
+  flowBusy = true;
+  try {
+    if (id !== 'rumah' && S.clock >= 23 * 60 + 59) {
+      await ui.playDialog([
+        {
+          who: '',
+          text: tr(
+            'Hari sudah malam, Bapak ngantuk berat. Tidur dulu di rumah, besok lanjut.',
+            'It is late and Bapak is very sleepy. Sleep at home first, continue tomorrow.'
+          ),
+        },
+      ]);
+      return;
+    }
+    if (id === 'mancing') await mancingFlow();
+    else if (id === 'warung') await warungFlow();
+    else if (id === 'rumah') await rumahFlow();
+    else if (id === 'pasar') await pasarFlow();
+    else if (id === 'warga') await wargaFlow();
+    else if (id === 'pesantren') await pesantrenFlow();
+  } finally {
+    flowBusy = false;
+    if (!ended) save();
+  }
+}
+
+async function pasarFlow() {
+  const i = await ui.playChoice(
+    [{ who: 'Penjual pasar', text: 'Pasar ramai euy. Mau belanja atawa bantu angkut barang?', en: 'The market is busy. Shopping, or help carry goods?' }],
+    [
+      { label: tr('Belanja (buka toko)', 'Shop (open store)') },
+      {
+        label: tr('Bantu angkut barang', 'Help carry goods'),
+        sub: S.jobToday ? tr('sudah kerja hari ini', 'already worked today') : tr('+Rp 40.000, -15 energi', '+Rp 40,000, -15 energy'),
+      },
+      { label: tr('Balik', 'Leave') },
+    ]
+  );
+  if (i === 0) {
+    ui.openPhone('toko');
+  } else if (i === 1) {
+    if (S.jobToday) {
+      await ui.playDialog([{ who: 'Penjual pasar', text: 'Hari ini sudah kerja. Besok lagi atuh.', en: 'You already worked today. Tomorrow, then.' }]);
+      return;
+    }
+    if (S.energy < 15) {
+      await ui.playDialog([{ who: 'Penjual pasar', text: 'Badan capek? Tidur heula atuh.', en: 'Tired? Go sleep first.' }]);
+      return;
+    }
+    S.jobToday = true;
+    S.energy -= 15;
+    S.money += 40000;
+    advanceTime(120);
+    sfx.coin();
+    ui.floatText('+Rp 40.000');
+    await ui.playDialog([
+      { who: 'Penjual pasar', text: 'Hatur nuhun! Ini upahnya. Keringat mah berkah.', en: 'Thank you! Here is your pay. Sweat is a blessing.' },
+    ]);
+  }
+}
+
+async function wargaFlow() {
+  const lines = [
+    {
+      who: 'Kang Iwan',
+      text: 'Aa Ujang! Kumaha? Hirup mah sakali, komo lamun meunang dadu mah... tapi inget, dadu mah sok wani-wani.',
+      en: 'Aa Ujang! How goes it? You only live once, especially when the dice are hot... but remember, dice are fickle.',
+    },
+    {
+      who: 'Kang Iwan',
+      text: 'Teteh masih di Taiwan? Hatur nuhun atuh, awewe mah kuat kudu dihargaan.',
+      en: 'Teteh is still in Taiwan? Be grateful — women are strong and deserve respect.',
+    },
+    {
+      who: 'Kang Iwan',
+      text: 'Dul ayeuna geus hafal sabaraha juz? Budak mah mun dipikanyaah, bageur.',
+      en: 'How many juz has Dul memorized now? A child who is loved grows up good.',
+    },
+  ];
+  await ui.playDialog([lines[Math.floor(Math.random() * lines.length)]]);
+}
+
+async function mancingFlow() {
+  if (S.energy < 10) {
+    await ui.playDialog([
+      {
+        who: '',
+        text: tr('Badan pegel euy. Tidur dulu di rumah, atau nyetel kopi di warung.', 'I am sore. Sleep at home, or get coffee at the stall.'),
+      },
+    ]);
+    return;
+  }
+  advanceTime(30);
+  S.energy -= 10;
+  const success = await ui.fishingGame();
+  if (success) {
+    const fish = pickFish();
+    const value = fishValue(fish);
+    S.money += value;
+    S.collection[fish.name] = (S.collection[fish.name] || 0) + 1;
+    sfx.coin();
+    ui.floatText(`+Rp ${fmt(value)}`);
+    shake(0.6);
+    ui.toast(`Dapat ${fish.name}! +Rp ${fmt(value)}`);
+    await ui.playDialog([
+      {
+        who: '',
+        text: tr(`Hoki! ${fish.name} segede lengan. Dijual Rp ${fmt(value)}.`, `Lucky! A ${fish.nameEn} the size of your arm. Sold for Rp ${fmt(value)}.`),
+      },
+    ]);
+  } else {
+    await ui.playDialog([
+      {
+        who: '',
+        text: tr('Ikan kabur. Sabar, di kolam mah semua orang pernah zonk.', 'The fish got away. Patience — everyone blanks at the pond.'),
+      },
+    ]);
+  }
+}
+
+async function warungFlow() {
+  for (;;) {
+    const i = await ui.playChoice(
+      [{ who: 'Mang Ocit', text: 'Eh Aa Ujang! Nyetel kopi heula, atawa dadu?', en: 'Eh Aa Ujang! Coffee first, or dice?' }],
+      [
+        { label: 'Nyetel kopi (Rp 10.000)', en: 'Order coffee (Rp 10,000)', sub: tr('+20 energi', '+20 energy') },
+        { label: 'Main dadu', en: 'Play dice', sub: tr('menang dibayar 1,8x', 'wins pay 1.8x') },
+        { label: 'Ngobrol', en: 'Chat' },
+        { label: 'Balik', en: 'Leave' },
+      ]
+    );
+    if (i === 3) return;
+    if (i === 0) {
+      if (S.money < 10000) {
+        await ui.playDialog([{ who: 'Mang Ocit', text: 'Duitna teu aya euy. Mancing heula atuh!', en: 'No money, euy. Go fishing first!' }]);
+        continue;
+      }
+      S.money -= 10000;
+      S.energy = Math.min(100, S.energy + 20);
+      await ui.playDialog([
+        {
+          who: 'Mang Ocit',
+          text: 'Kopi panas! Tambah semangat, kurang rezeki mah urusan belakang.',
+          en: 'Hot coffee! More spirit; less fortune is a later problem.',
+        },
+      ]);
+    } else if (i === 2) {
+      const lines = [
+        {
+          who: 'Mang Ocit',
+          text: 'Ceunah Teteh di Taiwan, Aa? Sing kuat atuh. Warung mah sok rame mun manehna balik.',
+          en: 'Teteh is in Taiwan, Aa? Stay strong. This warung gets busy when she comes home.',
+        },
+        {
+          who: 'Mang Ocit',
+          text: 'Judi mah sanajan meunang, kalahna tetep nuturkeun. Tapi teu kunanaon, kopi heula.',
+          en: 'Even when gambling wins, losing follows. But never mind, coffee first.',
+        },
+      ];
+      await ui.playDialog([lines[Math.floor(Math.random() * lines.length)]]);
+    } else {
+      await daduFlow();
+    }
+  }
+}
+
+async function daduFlow() {
+  const bets = [10000, 50000, 100000];
+  const bi = await ui.playChoice(
+    [
+      {
+        who: 'Mang Ocit',
+        text: 'Pasang berapa? Dadu hiji, gede (4-6) atau kecil (1-3). Menang dibayar 1,8x!',
+        en: 'How much? One die, big (4-6) or small (1-3). Wins pay 1.8x!',
+      },
+    ],
+    [...bets.map((b) => ({ label: `Rp ${fmt(b)}` })), { label: tr('Batal', 'Cancel') }]
+  );
+  if (bi === 3) return;
+  const bet = bets[bi];
+  if (S.money < bet) {
+    await ui.playDialog([
+      {
+        who: 'Mang Ocit',
+        text: 'Uangnya kurang Aa. Hayang maen, tapi teu boga duit!',
+        en: 'Not enough money, Aa. Want to play, but broke!',
+      },
+    ]);
+    return;
+  }
+  const pick = await ui.playChoice(
+    [{ who: 'Mang Ocit', text: 'Pilih: gede atawa kecil?', en: 'Pick: big or small?' }],
+    [{ label: tr('Gede (4-6)', 'Big (4-6)') }, { label: tr('Kecil (1-3)', 'Small (1-3)') }, { label: tr('Batal', 'Cancel') }]
+  );
+  if (pick === 2) return;
+  const roll = 1 + Math.floor(Math.random() * 6);
+  const faces = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+  const win = pick === 0 ? roll >= 4 : roll <= 3;
+  S.money -= bet;
+  if (win) S.money += Math.round(bet * 1.8);
+  advanceTime(20);
+  if (win) {
+    sfx.coin();
+    ui.floatText(`+Rp ${fmt(Math.round(bet * 1.8))}`);
+    shake(1.2);
+  } else {
+    sfx.lose();
+    ui.floatText(`-Rp ${fmt(bet)}`, '#e05b4a');
+    shake(0.8);
+  }
+  await ui.playDialog([
+    { who: 'Mang Ocit', text: `Dadu: ${faces[roll - 1]} (${roll})`, en: `Die: ${faces[roll - 1]} (${roll})` },
+    {
+      who: 'Mang Ocit',
+      text: win ? `Hoki euy! Menang Rp ${fmt(Math.round(bet * 1.8))}.` : `Kalah Rp ${fmt(bet)}. Hmm... sayang atuh.`,
+      en: win ? `Lucky! You won Rp ${fmt(Math.round(bet * 1.8))}.` : `You lost Rp ${fmt(bet)}. Hmm... too bad.`,
+    },
+  ]);
+}
+
+async function rumahFlow() {
+  const i = await ui.playChoice(
+    [{ who: '', text: 'Rumah Bapak. Kasur tipis, TV lama, foto Teteh di dinding.', en: "Bapak's house. A thin mattress, an old TV, Teteh's photo on the wall." }],
+    [
+      { label: tr('Tidur', 'Sleep'), sub: tr('ganti hari, energi penuh', 'next day, full energy') },
+      { label: tr('Buka HP', 'Open phone') },
+      { label: tr('Keluar', 'Leave') },
+    ]
+  );
+  if (i === 0) {
+    sleep();
+    ui.toast(tr(`Hari ${S.day} dimulai.`, `Day ${S.day} begins.`));
+    if (S.day > MAX_DAY) return;
+    await ui.playDialog([
+      {
+        who: '',
+        text: tr(`Hari ${S.day}. Matahari naik, kolam menunggu, utang juga.`, `Day ${S.day}. The sun rises, the pond waits, and so do the debts.`),
+      },
+    ]);
+  } else if (i === 1) {
+    ui.openPhone('chat');
+  }
+}
+
+async function pesantrenFlow() {
+  await ui.playDialog([
+    { who: 'Ustadz', text: 'Bapak Ujang! Dul sedang hafalan, tidak boleh diganggu.', en: 'Bapak Ujang! Dul is memorizing, he cannot be disturbed.' },
+    { who: 'Ustadz', text: 'Tapi... kiriman kitabnya sudah lama belum masuk, Pak.', en: 'But... the book payment has not come in for a while, Pak.' },
+    { who: 'Dul', text: 'Bapak! Kadieu atuh mun aya libur. Dul bade nunjukkeun hafalan anyar.', en: 'Bapak! Come by when I am on break. I want to show you my new memorization.' },
+  ]);
+}
+
+// ---------- event cerita ----------
+
+async function playEvent(ev) {
+  const lines = ev.lines ?? [];
+  if (!ev.choices) {
+    await ui.playDialog(lines);
+    if (ev.effect) applyEffect(ev.effect);
+    return;
+  }
+  const idx = await ui.playChoice(
+    lines,
+    (ev.choices.filter((c) => !c.cond || c.cond(S))).map((c) => ({ label: c.label, en: c.labelEn }))
+  );
+  const choice = (ev.choices.filter((c) => !c.cond || c.cond(S)))[idx];
+  if (!choice) return;
+  applyEffect(choice.effect);
+  if (choice.after) await ui.playDialog(choice.after);
+}
+
+async function maybeEvent() {
+  if (!started || ended || eventBusy || ui.isBusy() || S.day > MAX_DAY) return;
+  const ev = EVENTS.find((e) => S.day >= e.day && !S.seenEvents.includes(e.id) && (!e.cond || e.cond(S)));
+  if (!ev) return;
+  eventBusy = true;
+  try {
+    await playEvent(ev);
+    // ditandai setelah selesai: kalau tab ditutup di tengah event, event bisa diulang
+    S.seenEvents.push(ev.id);
+  } finally {
+    eventBusy = false;
+    save();
+  }
+}
+
+// ---------- ending ----------
+
+function finish(ending) {
+  ended = true;
+  recordEnding(ending.id);
+  ui.setPrompt(null);
+  // save lama dari hari terakhir tidak boleh bisa dilanjutkan lagi
+  try {
+    localStorage.removeItem('sunda-simulator-v1');
+  } catch {
+    /* storage diblokir */
+  }
+  ui.showEnding(ending, () => startGame(false));
+}
+
+// ---------- mulai ----------
+
+function startGame(continueSave) {
+  if (continueSave) {
+    if (!load()) newGame();
+  } else {
+    newGame();
+  }
+  started = true;
+  ended = false;
+  yaw = S.player.yaw;
+  pitch = -0.05;
+  player.group.position.set(S.player.x, 0, S.player.z);
+  ui.selectSlot(S.hotbar || 'rod');
+  ui.updateHUD();
+  startAmbience();
+  if (!continueSave) ui.toast(tr('Klik layar untuk melihat sekeliling (mouse / geser di HP).', 'Click the screen to look around (mouse / drag on phone).'));
+}
+
+ui.initUI({ onInteract: tryInteract, onPhone: togglePhone, onPause: openPause });
+ui.showStart(startGame);
+
+// autosave berkala + saat tab ditinggal
+setInterval(() => {
+  if (started && !ended) save();
+}, 10000);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && started && !ended) save();
+});
+
+// ---------- loop ----------
+
+const clock = new THREE.Clock();
+
+function updateNear() {
+  if (!started || ended || ui.isBusy()) {
+    near = null;
+    ui.setPrompt(null);
+    return;
+  }
+  near = null;
+  let best = Infinity;
+  for (const it of interactables) {
+    const d = Math.hypot(player.position.x - it.x, player.position.z - it.z);
+    if (d < it.r && d < best) {
+      best = d;
+      near = it;
+    }
+  }
+  ui.setPrompt(near ? `E · ${tr(near.label, near.labelEn)}` : null);
+}
+
+function updateHint() {
+  let hint = '';
+  if (started && !ended) {
+    if (S.energy < 20) hint = tr('Bapak lelah: tidur di rumah atau nyetel kopi di warung', 'Bapak is tired: sleep at home or get coffee at the stall');
+    else if (S.clock >= 22 * 60) hint = tr('Hari hampir malam — tidur di rumah', 'It is getting late — sleep at home');
+    else if (S.debt > 0) hint = tr(`Utang pinjol Rp ${fmt(S.debt)} — bayar sebelum jatuh tempo`, `Loan debt Rp ${fmt(S.debt)} — pay before it is due`);
+    else if (S.day === 1) hint = tr('Coba mancing di kolam 🎣', 'Try fishing at the pond 🎣');
+  }
+  ui.setHint(hint);
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  const canMove = started && !ended && !ui.isBusy();
+  let fwd = 0;
+  let strafe = 0;
+  if (canMove) {
+    if (keys['KeyW'] || keys['ArrowUp']) fwd += 1;
+    if (keys['KeyS'] || keys['ArrowDown']) fwd -= 1;
+    if (keys['KeyD'] || keys['ArrowRight']) strafe += 1;
+    if (keys['KeyA'] || keys['ArrowLeft']) strafe -= 1;
+    fwd += -ui.moveInput.y;
+    strafe += ui.moveInput.x;
+    // gamepad (stik kiri jalan, stik kanan lihat, A interaksi, Start jeda)
+    const gp = navigator.getGamepads?.()[0];
+    if (gp) {
+      const ax = gp.axes[0] || 0;
+      const ay = gp.axes[1] || 0;
+      if (Math.abs(ax) > 0.15) strafe += ax;
+      if (Math.abs(ay) > 0.15) fwd += -ay;
+      const rx = gp.axes[2] || 0;
+      const ry = gp.axes[3] || 0;
+      if (Math.abs(rx) > 0.15) yaw -= rx * dt * 2.4 * sens;
+      if (Math.abs(ry) > 0.15) {
+        pitch -= ry * dt * 1.8 * sens;
+        clampPitch();
+      }
+      if (gp.buttons[0]?.pressed && !padInteract) {
+        padInteract = true;
+        tryInteract();
+      }
+      if (!gp.buttons[0]?.pressed) padInteract = false;
+      if (gp.buttons[9]?.pressed && !padPause) {
+        padPause = true;
+        openPause();
+      }
+      if (!gp.buttons[9]?.pressed) padPause = false;
+    }
+  }
+  const len = Math.hypot(fwd, strafe);
+  if (len > 1) {
+    fwd /= len;
+    strafe /= len;
+  }
+  const sinY = Math.sin(yaw);
+  const cosY = Math.cos(yaw);
+  const mx = -sinY * fwd + cosY * strafe;
+  const mz = -cosY * fwd - sinY * strafe;
+  if (started && !ended) player.update(dt, { x: mx, z: mz }, colliders, speedMult());
+
+  // kamera orang pertama
+  const p = player.position;
+  S.player.x = p.x;
+  S.player.z = p.z;
+  S.player.yaw = yaw;
+  const moving = len > 0.1;
+  const bob = moving ? Math.sin(performance.now() * 0.012) * 0.035 : 0;
+  camera.position.set(p.x, 1.58 + bob, p.z);
+  camera.rotation.y = yaw;
+  camera.rotation.x = pitch;
+  camera.rotation.z = 0;
+  if (shakeT > 0) {
+    shakeT -= dt;
+    const k = Math.max(shakeT, 0) / 0.35;
+    camera.position.x += (Math.random() - 0.5) * 0.16 * k * shakeMag;
+    camera.position.y += (Math.random() - 0.5) * 0.12 * k * shakeMag;
+  }
+  if (moving && canMove) {
+    stepT -= dt;
+    if (stepT <= 0) {
+      stepT = 0.38;
+      sfx.step();
+    }
+  }
+
+  // lepas pointer lock saat ada UI
+  if (document.pointerLockElement && ui.isBusy()) document.exitPointerLock?.();
+
+  updateNear();
+  updateHint();
+
+  // barang yang dipegang di tangan orang pertama
+  const held = ui.isFishingOpen() ? 'rod' : ui.getSelected();
+  viewmodel.setHeld(held);
+  viewmodel.update(dt, moving);
+
+  maybeEvent();
+
+  if (started && !ended && !ui.isBusy()) {
+    const end = checkEnding();
+    if (end) finish(end);
+  }
+
+  updateWorld(dt, S.clock);
+  if (storageError && !warnedStorage) {
+    warnedStorage = true;
+    ui.toast(tr('Penyimpanan browser diblokir: progres tidak tersimpan.', 'Browser storage is blocked: progress will not be saved.'));
+  }
+  ui.updateHUD();
+  renderer.render(scene, camera);
+}
+
+animate();

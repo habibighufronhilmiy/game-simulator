@@ -1,0 +1,280 @@
+import { chatMessages, SHOP, SLOT_SYMBOLS, fmt } from './data.js';
+import { S, buyItem, buyPancingan, borrow, payDebt, fmtClock } from './state.js';
+import { updateHUD, toast, floatText } from './hud.js';
+import { sfx } from './audio.js';
+import { tr } from './i18n.js';
+
+// HP dalam game: Chat, Toko, Judi Online, Bank, Jurnal.
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let layer;
+let body;
+let head;
+
+export function initPhone(app) {
+  layer = document.createElement('div');
+  layer.id = 'phone-layer';
+  layer.innerHTML = `
+    <div id="phone">
+      <div id="phone-head"></div>
+      <div id="phone-body"></div>
+      <div id="phone-tabs">
+        <button data-tab="chat">💬<span>Chat</span></button>
+        <button data-tab="toko">🛒<span>Toko</span></button>
+        <button data-tab="judi">🎰<span>Judi</span></button>
+        <button data-tab="bank">🏦<span>Bank</span></button>
+        <button data-tab="jurnal">📔<span>Jurnal</span></button>
+        <button data-tab="tutup">✕<span>Tutup</span></button>
+      </div>
+    </div>`;
+  app.appendChild(layer);
+  body = layer.querySelector('#phone-body');
+  head = layer.querySelector('#phone-head');
+  layer.querySelectorAll('#phone-tabs button').forEach((b) => {
+    b.addEventListener('click', () => {
+      const tab = b.dataset.tab;
+      if (tab === 'tutup') closePhone();
+      else render(tab);
+    });
+  });
+  layer.addEventListener('click', (e) => {
+    if (e.target === layer) closePhone();
+  });
+}
+
+export function isPhoneOpen() {
+  return layer.classList.contains('open');
+}
+
+export function openPhone(tab = 'chat') {
+  layer.classList.add('open');
+  sfx.open();
+  render(tab);
+}
+
+export function closePhone() {
+  layer.classList.remove('open');
+}
+
+function render(tab = 'chat') {
+  head.innerHTML = `
+    <span>SundaPhone</span>
+    <span>${tr('Hari', 'Day')} ${S.day} · ${fmtClock()} · 🔋</span>`;
+  layer.querySelectorAll('#phone-tabs button').forEach((b) => {
+    const labels = {
+      chat: tr('Chat', 'Chat'),
+      toko: tr('Toko', 'Shop'),
+      judi: tr('Judi', 'Casino'),
+      bank: tr('Bank', 'Bank'),
+      jurnal: tr('Jurnal', 'Journal'),
+      tutup: tr('Tutup', 'Close'),
+    };
+    b.querySelector('span').textContent = labels[b.dataset.tab];
+  });
+  if (tab === 'chat') body.innerHTML = renderChat();
+  if (tab === 'toko') {
+    body.innerHTML = renderShop();
+    bindShop();
+  }
+  if (tab === 'judi') {
+    body.innerHTML = renderSlot();
+    bindSlot();
+  }
+  if (tab === 'bank') {
+    body.innerHTML = renderBank();
+    bindBank();
+  }
+  if (tab === 'jurnal') {
+    const col = Object.entries(S.collection || {});
+    body.innerHTML = `
+      <div class="app-title">📔 ${tr('Jurnal Bapak', "Bapak's Journal")}</div>
+      <div class="journal">${[...S.log]
+        .reverse()
+        .map((l) => `<p>${l}</p>`)
+        .join('')}</div>
+      <div class="shop-section">🐟 ${tr('Koleksi Ikan', 'Fish Collection')}</div>
+      ${
+        col.length
+          ? col.map(([name, n]) => `<div class="shop-row"><div><b>${name}</b></div><span>×${n}</span></div>`).join('')
+          : `<p class="legal-note">${tr('Belum ada ikan yang tercatat.', 'No fish recorded yet.')}</p>`
+      }`;
+  }
+  body.scrollTop = body.scrollHeight;
+}
+
+function renderChat() {
+  const msgs = chatMessages(S);
+  return `
+    <div class="app-title">💬 Chat</div>
+    <div class="chat-list">
+      ${msgs
+        .map(
+          (m) => `
+        <div class="bubble">
+          <b>${m.from}</b>
+          <span>${tr(m.text, m.textEn)}</span>
+        </div>`
+        )
+        .join('')}
+    </div>`;
+}
+
+function renderShop() {
+  const p = SHOP.pancingan;
+  return `
+    <div class="app-title">🛒 ${tr('Toko Asep Pancing', 'Asep Fishing Shop')}</div>
+    <div class="shop-section">${tr('Pancingan', 'Fishing rods')}
+      ${p
+        .map((it, i) => {
+          const owned = i === S.pancingan;
+          const locked = i < S.pancingan;
+          return `<div class="shop-row">
+            <div><b>${tr(it.name, it.nameEn)}</b><small>${tr(it.desc, it.descEn)}</small></div>
+            <button data-buy-pancing="${i}" ${owned || locked ? 'disabled' : ''}>
+              ${owned ? tr('Dipakai', 'In use') : locked ? tr('Lama', 'Old') : `Rp ${fmt(it.price)}`}
+            </button>
+          </div>`;
+        })
+        .join('')}
+    </div>
+    <div class="shop-section">${tr('Barang & Kendaraan', 'Goods & Vehicles')}
+      ${SHOP.barang
+        .map(
+          (it) => `<div class="shop-row">
+            <div><b>${tr(it.name, it.nameEn)}</b><small>${tr(it.desc, it.descEn)}</small></div>
+            <button data-buy-item="${it.id}" ${S.items[it.id] ? 'disabled' : ''}>
+              ${S.items[it.id] ? tr('Sudah punya', 'Owned') : `Rp ${fmt(it.price)}`}
+            </button>
+          </div>`
+        )
+        .join('')}
+    </div>`;
+}
+
+function bindShop() {
+  body.querySelectorAll('[data-buy-pancing]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const res = buyPancingan(Number(b.dataset.buyPancing));
+      if (res === 'ok') sfx.coin();
+      toast(
+        res === 'ok'
+          ? tr('Pancingan baru dibeli!', 'New rod bought!')
+          : res === 'miskin'
+            ? tr('Uang tidak cukup.', 'Not enough money.')
+            : tr('Sudah punya.', 'Already owned.')
+      );
+      updateHUD();
+      render('toko');
+    })
+  );
+  body.querySelectorAll('[data-buy-item]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const res = buyItem(b.dataset.buyItem);
+      if (res === 'ok') sfx.coin();
+      toast(
+        res === 'ok'
+          ? tr('Barang dibeli!', 'Item bought!')
+          : res === 'miskin'
+            ? tr('Uang tidak cukup.', 'Not enough money.')
+            : tr('Sudah punya.', 'Already owned.')
+      );
+      updateHUD();
+      render('toko');
+    })
+  );
+}
+
+function renderSlot() {
+  return `
+    <div class="app-title">🎰 ${tr('Judi Online "Hoki Terus"', 'Online Casino "Lucky Streak"')}</div>
+    <div class="slot">
+      <div class="reels">
+        <div class="reel" id="reel0">🐟</div>
+        <div class="reel" id="reel1">🐟</div>
+        <div class="reel" id="reel2">🐟</div>
+      </div>
+      <p class="slot-note">${tr('3 sama = 5x · 2 sama = 1,5x', '3 matching = 5x · 2 matching = 1.5x')}</p>
+      <div class="slot-bets">
+        <button data-slot-bet="10000">Rp 10.000</button>
+        <button data-slot-bet="50000">Rp 50.000</button>
+        <button data-slot-bet="100000">Rp 100.000</button>
+      </div>
+    </div>
+    <p class="legal-note">${tr(
+      '"Hoki terus" hanyalah hiburan. Kalau menang, itu keberuntungan. Kalau kalah, itu matematika.',
+      '"Lucky Streak" is just entertainment. Winning is luck. Losing is math.'
+    )}</p>`;
+}
+
+function bindSlot() {
+  body.querySelectorAll('[data-slot-bet]').forEach((b) =>
+    b.addEventListener('click', () => spinSlot(Number(b.dataset.slotBet)))
+  );
+}
+
+let slotBusy = false;
+async function spinSlot(bet) {
+  if (slotBusy) return;
+  if (S.clock >= 23 * 60 + 59) {
+    toast(tr('Bapak ngantuk... tidur dulu di rumah.', 'Bapak is sleepy... go home and sleep.'));
+    return;
+  }
+  if (S.money < bet) {
+    toast(tr('Duitna teu aya euy...', 'No money, euy...'));
+    return;
+  }
+  slotBusy = true;
+  S.money -= bet;
+  const reels = [0, 1, 2].map((i) => document.getElementById(`reel${i}`));
+  for (let t = 0; t < 8; t++) {
+    reels.forEach((r) => (r.textContent = SLOT_SYMBOLS[Math.floor(Math.random() * SLOT_SYMBOLS.length)]));
+    await wait(60 + t * 15);
+    if (!document.body.contains(reels[0])) {
+      slotBusy = false;
+      return;
+    }
+  }
+  const result = [0, 0, 0].map(() => SLOT_SYMBOLS[Math.floor(Math.random() * SLOT_SYMBOLS.length)]);
+  reels.forEach((r, i) => (r.textContent = result[i]));
+  let payout = 0;
+  if (result[0] === result[1] && result[1] === result[2]) payout = bet * 5;
+  else if (result[0] === result[1] || result[1] === result[2] || result[0] === result[2]) payout = Math.round(bet * 1.5);
+  S.money += payout;
+  if (payout) sfx.coin();
+  else sfx.lose();
+  if (payout) floatText(`+Rp ${fmt(payout)}`);
+  else floatText(`-Rp ${fmt(bet)}`, '#e05b4a');
+  toast(
+    payout
+      ? tr(`Menang Rp ${fmt(payout)}!`, `Won Rp ${fmt(payout)}!`)
+      : tr('Kalah... namanya juga judi.', 'Lost... that is gambling.')
+  );
+  updateHUD();
+  slotBusy = false;
+}
+
+function renderBank() {
+  return `
+    <div class="app-title">🏦 ${tr('Bank Kampung', 'Village Bank')}</div>
+    <div class="bank-card">
+      <div>${tr('Saldo', 'Balance')}</div>
+      <h2>Rp ${fmt(S.money)}</h2>
+      <div>${tr('Utang pinjol', 'Loan debt')}: <b class="${S.debt ? 'danger' : ''}">Rp ${fmt(S.debt)}</b></div>
+    </div>
+    <div class="bank-actions">
+      <button data-bank="pinjam">${tr('Pinjam Rp 100.000', 'Borrow Rp 100,000')}<small>${tr('bunga: utang jadi Rp 120.000', 'interest: debt becomes Rp 120,000')}</small></button>
+      <button data-bank="bayar">${tr('Bayar Utang Rp 100.000', 'Pay Debt Rp 100,000')}</button>
+    </div>`;
+}
+
+function bindBank() {
+  body.querySelectorAll('[data-bank]').forEach((b) =>
+    b.addEventListener('click', () => {
+      if (b.dataset.bank === 'pinjam') borrow(100000);
+      else payDebt(100000);
+      sfx.click();
+      updateHUD();
+      render('bank');
+    })
+  );
+}
