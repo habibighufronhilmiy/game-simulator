@@ -109,6 +109,9 @@ scripts/
 docs/
   PLAYSTORE.md
   AUDIT-V2.md
+  ROADMAP.md
+  TRANSLATION.md
+  ASSETS.md
   screenshots/
 ```
 
