@@ -96,23 +96,48 @@ function applyQuality(q) {
 }
 applyQuality(quality);
 
-// ukuran teks besar (aksesibilitas)
-let bigText = false;
+// ukuran teks (aksesibilitas): normal / besar / sangat besar
+let textSize = 'normal';
 try {
-  bigText = localStorage.getItem('ss-bigtext') === '1';
+  textSize = localStorage.getItem('ss-textsize') || (localStorage.getItem('ss-bigtext') === '1' ? 'big' : 'normal');
 } catch {
   /* storage diblokir */
 }
-function applyBigText(v) {
-  bigText = v;
-  document.body.classList.toggle('big-text', v);
+function applyTextSize(v) {
+  textSize = ['normal', 'big', 'xl'].includes(v) ? v : 'normal';
+  document.body.classList.toggle('big-text', textSize !== 'normal');
+  document.body.classList.toggle('xl-text', textSize === 'xl');
   try {
-    localStorage.setItem('ss-bigtext', v ? '1' : '0');
+    localStorage.setItem('ss-textsize', textSize);
   } catch {
     /* storage diblokir */
   }
 }
-applyBigText(bigText);
+applyTextSize(textSize);
+
+// deadzone gamepad
+let padDeadzone = 0.15;
+try {
+  padDeadzone = Number(localStorage.getItem('ss-deadzone') ?? 0.15);
+} catch {
+  /* storage diblokir */
+}
+function applyDeadzone(v) {
+  padDeadzone = v;
+  try {
+    localStorage.setItem('ss-deadzone', String(v));
+  } catch {
+    /* storage diblokir */
+  }
+}
+
+// mode foto: sembunyikan HUD & tangan
+let photoMode = false;
+function togglePhoto() {
+  photoMode = !photoMode;
+  document.body.classList.toggle('photo', photoMode);
+  viewmodel.group.visible = !photoMode;
+}
 
 // kurangi gerakan (head-bob & getar kamera)
 let reduceMotion = false;
@@ -210,7 +235,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (remapTarget) {
     e.preventDefault();
-    const reserved = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Space', 'Escape'];
+    const reserved = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Space', 'Escape', 'KeyH'];
     const usedByOther = Object.entries(keysCfg).some(([k, v]) => k !== remapTarget && v === e.code);
     if (e.code === 'Escape') {
       /* batal */
@@ -230,8 +255,12 @@ addEventListener('keydown', (e) => {
   }
   if (e.code === keysCfg.interact) tryInteract();
   if (e.code === keysCfg.phone) togglePhone();
+  if (e.code === 'KeyH') togglePhoto();
   const slotIdx = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8'].indexOf(e.code);
-  if (slotIdx >= 0) ui.selectSlot(ui.HOTBAR[slotIdx]);
+  if (slotIdx >= 0) {
+    const slot = ui.getHotbar()[slotIdx];
+    if (slot) ui.selectSlot(slot);
+  }
   if (e.code === 'Escape') {
     const phone = document.getElementById('phone-layer');
     if (phone.classList.contains('open')) {
@@ -324,11 +353,12 @@ function openPause() {
     quality,
     musicVol: vols.music,
     sfxVol: vols.sfx,
-    bigText,
+    bigText: textSize,
     reduceMotion,
     colorblind,
     keys: { interact: keyLabel(keysCfg.interact), phone: keyLabel(keysCfg.phone) },
     lang: getLang(),
+    deadzone: padDeadzone,
     onSens: (v) => {
       sens = v;
       try {
@@ -341,7 +371,8 @@ function openPause() {
     onQuality: (q) => applyQuality(q),
     onMusic: (v) => setVolume('music', v),
     onSfx: (v) => setVolume('sfx', v),
-    onBigText: (v) => applyBigText(v),
+    onBigText: (v) => applyTextSize(v),
+    onDeadzone: (v) => applyDeadzone(v),
     onReduceMotion: (v) => applyReduceMotion(v),
     onColorblind: (v) => applyColorblind(v),
     onRemap: (target) => {
@@ -504,7 +535,14 @@ async function interact(id) {
   }
 }
 
+function tip(flag, msg) {
+  if (S.flags[flag]) return;
+  S.flags[flag] = true;
+  ui.toast(msg);
+}
+
 async function pasarFlow() {
+  tip('tip_pasar', tr('Jual ikan di sini; harga berubah tiap hari.', 'Sell fish here; prices change daily.'));
   for (;;) {
     const stock = Object.values(S.fishStock).reduce((a, b) => a + b, 0);
     const i = await ui.playChoice(
@@ -1114,6 +1152,7 @@ function startGame(continueSave, difficulty = 'normal', keepMeta = false) {
   yaw = S.player.yaw;
   pitch = -0.05;
   player.group.position.set(S.player.x, 0, S.player.z);
+  ui.syncHotbar();
   ui.selectSlot(S.hotbar || 'rod');
   ui.updateHUD();
   startAmbience();
@@ -1222,12 +1261,12 @@ function animate() {
     if (gp) {
       const ax = gp.axes[0] || 0;
       const ay = gp.axes[1] || 0;
-      if (Math.abs(ax) > 0.15) strafe += ax;
-      if (Math.abs(ay) > 0.15) fwd += -ay;
+      if (Math.abs(ax) > padDeadzone) strafe += ax;
+      if (Math.abs(ay) > padDeadzone) fwd += -ay;
       const rx = gp.axes[2] || 0;
       const ry = gp.axes[3] || 0;
-      if (Math.abs(rx) > 0.15) yaw -= rx * dt * 2.4 * sens;
-      if (Math.abs(ry) > 0.15) {
+      if (Math.abs(rx) > padDeadzone) yaw -= rx * dt * 2.4 * sens;
+      if (Math.abs(ry) > padDeadzone) {
         pitch -= ry * dt * 1.8 * sens;
         clampPitch();
       }
@@ -1286,6 +1325,10 @@ function animate() {
   updateHint();
   updateGoals();
   updateCompassHUD();
+  if (S.temptation >= 60 && !S.flags.tip_godaan) {
+    S.flags.tip_godaan = true;
+    ui.toast(tr('Godaan judi tinggi: mancing atau kerja untuk menurunkannya.', 'Gambling urge is high: fish or work to bring it down.'));
+  }
 
   // barang yang dipegang di tangan orang pertama
   const held = ui.isFishingOpen() ? 'rod' : ui.getSelected();

@@ -76,8 +76,7 @@ await page.keyboard.up('w');
 await page.waitForTimeout(250);
 console.log('Prompt rumah:', JSON.stringify(await page.textContent('#prompt')));
 await page.keyboard.press('e');
-await page.waitForTimeout(350);
-const sleepBtn = await page.$('.choices button');
+const sleepBtn = await page.waitForSelector('.choices button', { timeout: 5000 }).catch(() => null);
 if (sleepBtn) await sleepBtn.click(); // Tidur
 await page.waitForTimeout(600);
 const recap = await page.evaluate(() => !!document.querySelector('.recap-card'));

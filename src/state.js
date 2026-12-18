@@ -38,7 +38,7 @@ function createInitial() {
     warungToday: false,
     callToday: false,
     pancingan: 0,
-    items: { motor: false, mobil: false, renov: false },
+    items: { motor: false, mobil: false, renov: false, kitab: false },
     player: { x: 0, z: 16, yaw: 0 },
     hotbar: 'rod',
     jobToday: false,
@@ -216,7 +216,7 @@ export function normalizeSave(raw) {
     warungToday: !!raw.warungToday,
     callToday: !!raw.callToday,
     pancingan: Math.round(num(raw.pancingan, 0, 0, SHOP.pancingan.length - 1)),
-    items: { motor: !!items.motor, mobil: !!items.mobil, renov: !!items.renov },
+    items: { motor: !!items.motor, mobil: !!items.mobil, renov: !!items.renov, kitab: !!items.kitab },
     player: {
       x: num(player.x, 0, -55, 55),
       z: num(player.z, 16, -55, 55),

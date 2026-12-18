@@ -22,6 +22,7 @@ import {
   GOAL_POOL,
 } from '../src/state.js';
 import { FISH, EVENTS, ENDINGS } from '../src/data.js';
+import { availableHotbar } from '../src/hud.js';
 
 // localStorage tiruan untuk tes di Node
 class MemStorage {
@@ -172,6 +173,18 @@ describe('tujuan harian', () => {
       S.goals.forEach((g) => seen.add(g.id));
     }
     expect(seen.size).toBe(GOAL_POOL.length);
+  });
+});
+
+describe('hotbar', () => {
+  it('hanya berisi item yang benar-benar dimiliki/dibawa', () => {
+    newGame();
+    expect(availableHotbar()).toEqual(['phone', 'rod', 'money', 'bag']);
+    S.bag.coffee = 2;
+    S.bag.coconut = 1;
+    S.items.kitab = true;
+    S.fishStock = { 'Ikan Mujair': 1 };
+    expect(availableHotbar()).toEqual(['phone', 'rod', 'cup', 'money', 'kitab', 'coconut', 'fish', 'bag']);
   });
 });
 

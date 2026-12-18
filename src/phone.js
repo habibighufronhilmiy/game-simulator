@@ -25,6 +25,25 @@ export function initPhone(app) {
   layer.addEventListener('click', (e) => {
     if (e.target === layer) closePhone();
   });
+  head.addEventListener('click', (e) => {
+    if (e.target.closest('#phone-close')) closePhone();
+  });
+  // focus trap sederhana supaya Tab tidak keluar dari HP
+  layer.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    const focusables = [...layer.querySelectorAll('button, [href], input, select, [tabindex]:not([tabindex="-1"])')];
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const lastEl = focusables[focusables.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      lastEl.focus();
+    } else if (!e.shiftKey && document.activeElement === lastEl) {
+      e.preventDefault();
+      first.focus();
+    }
+  });
+  layer.querySelector('#phone').setAttribute('tabindex', '-1');
 }
 
 export function isPhoneOpen() {
@@ -36,6 +55,7 @@ export function openPhone(tab = 'home') {
   S.today.phone = true;
   sfx.open();
   render(tab);
+  layer.querySelector('#phone').focus();
 }
 
 export function closePhone() {
@@ -44,6 +64,7 @@ export function closePhone() {
 
 const APPS = () => [
   ['chat', '💬', tr('Chat', 'Chat')],
+  ['tugas', '✅', tr('Tugas', 'Tasks')],
   ['toko', '🛒', tr('Toko', 'Shop')],
   ['judi', '🎰', tr('Judi', 'Casino')],
   ['bank', '🏦', tr('Bank', 'Bank')],
@@ -54,10 +75,13 @@ const APPS = () => [
 function render(tab = 'home') {
   head.innerHTML = `
     <span>${tab === 'home' ? 'SundaPhone' : (APPS().find((a) => a[0] === tab)?.[2] ?? 'SundaPhone')}</span>
-    <span>${tr('Hari', 'Day')} ${S.day} · ${fmtClock()} · 🔋</span>`;
+    <span>${tr('Hari', 'Day')} ${S.day} · ${fmtClock()} · 🔋</span>
+    <button id="phone-close" aria-label="${tr('Tutup', 'Close')}">✕</button>`;
   if (tab === 'home') {
+    const dot = (id) =>
+      (id === 'chat' && !S.today.phone) || (id === 'judi' && S.temptation >= 60) ? '<i class="app-dot"></i>' : '';
     body.innerHTML = `<div class="phone-home">${APPS()
-      .map(([id, ico, name]) => `<button class="phone-app" data-app="${id}"><span>${ico}</span><small>${name}</small></button>`)
+      .map(([id, ico, name]) => `<button class="phone-app" data-app="${id}"><span>${ico}${dot(id)}</span><small>${name}</small></button>`)
       .join('')}</div>`;
     body.querySelectorAll('[data-app]').forEach((b) => b.addEventListener('click', () => render(b.dataset.app)));
     return;
@@ -66,6 +90,8 @@ function render(tab = 'home') {
   if (tab === 'chat') {
     body.innerHTML = back + renderChat();
     bindCall();
+  } else if (tab === 'tugas') {
+    body.innerHTML = back + renderTasks();
   } else if (tab === 'toko') {
     body.innerHTML = back + renderShop();
     bindShop();
@@ -82,6 +108,24 @@ function render(tab = 'home') {
   }
   body.querySelector('#phone-back')?.addEventListener('click', () => render('home'));
   body.scrollTop = 0;
+}
+
+function renderTasks() {
+  return `
+    <div class="app-title">✅ ${tr('Tugas Hari Ini', "Today's Tasks")}</div>
+    ${
+      S.goals
+        .map(
+          (g) => `
+      <div class="shop-row">
+        <div><b>${g.done ? '✓' : '○'} ${tr(g.text, g.textEn)}</b>
+        <small>${tr('hadiah', 'reward')} Rp ${fmt(g.reward ?? 10000)}</small></div>
+        <span>${g.done ? '🎉' : '🎯'}</span>
+      </div>`
+        )
+        .join('') || `<p class="legal-note">${tr('Tidak ada tugas.', 'No tasks.')}</p>`
+    }
+    <p class="legal-note">${tr('Tujuan baru muncul tiap hari setelah tidur.', 'New tasks appear each day after sleeping.')}</p>`;
 }
 
 function renderJournal() {
@@ -334,6 +378,10 @@ function bindBank() {
       if (b.dataset.bank === 'pinjam') {
         const res = borrow(100000);
         if (res === 'cap') toast(tr('Plafon pinjaman sudah penuh.', 'Loan limit reached.'));
+        else if (!S.flags.tip_pinjol) {
+          S.flags.tip_pinjol = true;
+          toast(tr('Bunga 20% di muka + 10% per malam. Bayar sebelum jatuh tempo!', 'Interest is 20% upfront + 10% per night. Pay before it is due!'));
+        }
       } else {
         payDebt(100000);
       }

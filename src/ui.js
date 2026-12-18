@@ -8,7 +8,7 @@ import { sfx } from './audio.js';
 // UI utama: dialog cerita, mini-game mancing, layar awal/ending, menu jeda.
 // HUD & HP dipisah ke hud.js dan phone.js.
 
-export { moveInput, getSelected, selectSlot, HOTBAR, floatText, setHint, updateCompass } from './hud.js';
+export { moveInput, getSelected, selectSlot, getHotbar, syncHotbar, floatText, setHint, updateCompass } from './hud.js';
 export { updateHUD, setPrompt, toast } from './hud.js';
 export { openPhone, closePhone, isPhoneOpen } from './phone.js';
 
@@ -320,7 +320,8 @@ let startDifficulty = 'normal';
 
 export function showStart(onStart) {
   lastOnStart = onStart;
-  const collected = metaEndings().length;
+  const foundEndings = metaEndings();
+  const collected = foundEndings.length;
   startLayer.classList.add('open');
   startLayer.innerHTML = `
     <div class="start-card">
@@ -343,6 +344,12 @@ export function showStart(onStart) {
         'WASD / arrows move · mouse to look · E interact · P phone · Esc pause'
       )}</p>
       <p class="controls-hint">🏆 ${tr('Ending terkumpul', 'Endings found')}: ${collected}/${ENDINGS.length}</p>
+      <div class="ending-gallery">
+        ${ENDINGS.map((e) => {
+          const found = foundEndings.includes(e.id);
+          return `<span class="ending-badge ${found ? 'found' : ''}" title="${found ? tr(e.title, e.titleEn) : '???'}">${found ? e.emoji : '❔'}</span>`;
+        }).join('')}
+      </div>
       <button id="start-lang" class="lang-btn">🌐 ${getLang() === 'en' ? 'English' : 'Bahasa Indonesia'}</button>
     </div>`;
   startLayer.querySelector('#start-lang').addEventListener('click', () => {
@@ -474,6 +481,7 @@ export function openPause({
   colorblind,
   keys,
   lang,
+  deadzone,
   onSens,
   onMute,
   onQuality,
@@ -484,6 +492,7 @@ export function openPause({
   onColorblind,
   onRemap,
   onLang,
+  onDeadzone,
   onExport,
   onImport,
   onMenu,
@@ -493,9 +502,9 @@ export function openPause({
   pauseLayer.innerHTML = `
     <div class="pause-card">
       <h2>⏸ ${tr('Jeda', 'Paused')}</h2>
-      <label class="pause-row">${tr('Sensitivitas lihat', 'Look sensitivity')}
-        <input type="range" id="pause-sens" min="0.4" max="2" step="0.1" value="${sens}">
-      </label>
+      <button id="pause-resume" class="primary">${tr('Lanjut', 'Resume')}</button>
+
+      <div class="pause-section">${tr('Tampilan', 'Display')}</div>
       <label class="pause-row">${tr('Kualitas grafis', 'Graphics quality')}
         <select id="pause-quality">
           <option value="high">${tr('Tinggi', 'High')}</option>
@@ -508,6 +517,18 @@ export function openPause({
           <option value="en">English</option>
         </select>
       </label>
+      <label class="pause-row">${tr('Ukuran teks', 'Text size')}
+        <select id="pause-bigtext">
+          <option value="normal">${tr('Normal', 'Normal')}</option>
+          <option value="big">${tr('Besar', 'Large')}</option>
+          <option value="xl">${tr('Sangat besar', 'Extra large')}</option>
+        </select>
+      </label>
+      <label class="pause-row check">
+        <input type="checkbox" id="pause-cb" ${colorblind ? 'checked' : ''}> ${tr('Mode buta warna', 'Colorblind mode')}
+      </label>
+
+      <div class="pause-section">${tr('Suara', 'Audio')}</div>
       <label class="pause-row">${tr('Volume musik', 'Music volume')}
         <input type="range" id="pause-music" min="0" max="1" step="0.05" value="${musicVol}">
       </label>
@@ -517,8 +538,10 @@ export function openPause({
       <label class="pause-row check">
         <input type="checkbox" id="pause-sound" ${muted ? '' : 'checked'}> ${tr('Suara', 'Sound')}
       </label>
-      <label class="pause-row check">
-        <input type="checkbox" id="pause-bigtext" ${bigText ? 'checked' : ''}> ${tr('Teks besar', 'Big text')}
+
+      <div class="pause-section">${tr('Aksesibilitas', 'Accessibility')}</div>
+      <label class="pause-row">${tr('Sensitivitas lihat', 'Look sensitivity')}
+        <input type="range" id="pause-sens" min="0.4" max="2" step="0.1" value="${sens}">
       </label>
       <label class="pause-row check">
         <input type="checkbox" id="pause-motion" ${reduceMotion ? 'checked' : ''}> ${tr('Kurangi gerakan', 'Reduce motion')}
@@ -529,14 +552,16 @@ export function openPause({
           <button id="remap-phone">${tr('HP', 'Phone')}: ${keys.phone}</button>
         </div>
       </div>
-      <label class="pause-row check">
-        <input type="checkbox" id="pause-cb" ${colorblind ? 'checked' : ''}> ${tr('Mode buta warna', 'Colorblind mode')}
+      <label class="pause-row">${tr('Deadzone gamepad', 'Gamepad deadzone')}
+        <input type="range" id="pause-deadzone" min="0" max="0.4" step="0.05" value="${deadzone}">
       </label>
-      <button id="pause-resume" class="primary">${tr('Lanjut', 'Resume')}</button>
+
+      <div class="pause-section">${tr('Data', 'Data')}</div>
       <div class="pause-actions">
         <button id="pause-menu">${tr('Simpan & Menu', 'Save & Menu')}</button>
         <button id="pause-export">${tr('Ekspor Save', 'Export Save')}</button>
         <button id="pause-import">${tr('Impor Save', 'Import Save')}</button>
+        <button id="pause-fullscreen">${tr('Layar penuh', 'Fullscreen')}</button>
         <input type="file" id="pause-import-file" accept="application/json,.json" hidden>
       </div>
       <a class="pause-donate" href="https://saweria.co/" target="_blank" rel="noopener">☕ ${tr('Traktir Developer Kopi', 'Buy the dev a coffee')}</a>
@@ -545,20 +570,27 @@ export function openPause({
     </div>`;
   pauseLayer.querySelector('#pause-quality').value = quality;
   pauseLayer.querySelector('#pause-lang').value = lang;
+  pauseLayer.querySelector('#pause-bigtext').value = bigText;
+  pauseLayer.querySelector('#pause-deadzone').value = deadzone;
   pauseLayer.querySelector('#pause-sens').addEventListener('input', (e) => onSens(Number(e.target.value)));
   pauseLayer.querySelector('#pause-quality').addEventListener('change', (e) => onQuality(e.target.value));
   pauseLayer.querySelector('#pause-lang').addEventListener('change', (e) => onLang(e.target.value));
   pauseLayer.querySelector('#pause-music').addEventListener('input', (e) => onMusic(Number(e.target.value)));
   pauseLayer.querySelector('#pause-sfx').addEventListener('input', (e) => onSfx(Number(e.target.value)));
   pauseLayer.querySelector('#pause-sound').addEventListener('change', (e) => onMute(!e.target.checked));
-  pauseLayer.querySelector('#pause-bigtext').addEventListener('change', (e) => onBigText(e.target.checked));
+  pauseLayer.querySelector('#pause-bigtext').addEventListener('change', (e) => onBigText(e.target.value));
   pauseLayer.querySelector('#pause-motion').addEventListener('change', (e) => onReduceMotion(e.target.checked));
   pauseLayer.querySelector('#pause-cb').addEventListener('change', (e) => onColorblind(e.target.checked));
+  pauseLayer.querySelector('#pause-deadzone').addEventListener('input', (e) => onDeadzone(Number(e.target.value)));
   pauseLayer.querySelector('#remap-interact').addEventListener('click', () => onRemap('interact'));
   pauseLayer.querySelector('#remap-phone').addEventListener('click', () => onRemap('phone'));
   pauseLayer.querySelector('#pause-resume').addEventListener('click', closePause);
   pauseLayer.querySelector('#pause-menu').addEventListener('click', onMenu);
   pauseLayer.querySelector('#pause-export').addEventListener('click', onExport);
+  pauseLayer.querySelector('#pause-fullscreen').addEventListener('click', () => {
+    if (document.fullscreenElement) document.exitFullscreen?.();
+    else document.documentElement.requestFullscreen?.();
+  });
   const file = pauseLayer.querySelector('#pause-import-file');
   pauseLayer.querySelector('#pause-import').addEventListener('click', () => file.click());
   file.addEventListener('change', async () => {

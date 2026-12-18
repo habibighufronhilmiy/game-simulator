@@ -22,6 +22,7 @@ export const SHOP = {
     { id: 'motor', name: 'Motor Bebek', nameEn: 'Used Scooter', price: 300000, desc: 'Jalan kaki jadi 1,5x lebih cepat.', descEn: 'Move 1.5x faster.' },
     { id: 'mobil', name: 'Avanza Bekas', nameEn: 'Second-hand Minivan', price: 800000, desc: 'Gengsi naik, jalan 1,8x lebih cepat.', descEn: 'More status, move 1.8x faster.' },
     { id: 'renov', name: 'Renovasi Rumah', nameEn: 'House Renovation', price: 500000, desc: 'Genteng baru. Teteh pasti senang.', descEn: 'New roof. Teteh will love it.' },
+    { id: 'kitab', name: 'Kitab Bekas', nameEn: 'Old Book', price: 30000, desc: 'Bacaan buat menenangkan hati.', descEn: 'Reading to calm the mind.' },
   ],
 };
 

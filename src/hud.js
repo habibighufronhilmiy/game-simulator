@@ -1,19 +1,38 @@
-import { S, fmtClock } from './state.js';
+import { S, fmtClock, fishStockCount } from './state.js';
 import { fmt } from './data.js';
 import { tr } from './i18n.js';
 
 // HUD, prompt, toast, joystick sentuh, dan hotbar item.
 
 export const moveInput = { x: 0, y: 0 };
-export const HOTBAR = ['phone', 'rod', 'cup', 'money', 'kitab', 'coconut', 'fish', 'bag'];
+
+const ICONS = { phone: '📱', rod: '🎣', cup: '☕', money: '💵', kitab: '📖', coconut: '🥥', fish: '🐟', bag: '👝' };
 let selected = 'rod';
+let hotbarSlots = ['phone', 'rod', 'money', 'bag'];
+let hotbarEl = null;
+
+// isi hotbar mengikuti apa yang benar-benar dimiliki/dibawa
+export function availableHotbar() {
+  const slots = ['phone', 'rod'];
+  if ((S.bag?.coffee ?? 0) > 0) slots.push('cup');
+  slots.push('money');
+  if (S.items?.kitab) slots.push('kitab');
+  if ((S.bag?.coconut ?? 0) > 0) slots.push('coconut');
+  if (fishStockCount() > 0) slots.push('fish');
+  slots.push('bag');
+  return slots;
+}
+
+export function getHotbar() {
+  return hotbarSlots;
+}
 
 export function getSelected() {
   return selected;
 }
 
 export function selectSlot(name) {
-  if (!HOTBAR.includes(name)) return;
+  if (!hotbarSlots.includes(name)) return;
   selected = name;
   S.hotbar = name;
   document.querySelectorAll('#hotbar [data-slot]').forEach((b) => b.classList.toggle('active', b.dataset.slot === name));
@@ -31,22 +50,18 @@ export function initHUD(app, handlers = {}) {
   const hud = document.createElement('div');
   hud.id = 'hud';
   hud.innerHTML = `
-    <div class="chip" id="hud-day">📅 Hari 1</div>
-    <div class="chip" id="hud-clock">🕐 06:00</div>
+    <div class="chip" id="hud-day">📅 Hari 1 ☀️ · 🕐 06:00</div>
     <div class="chip money" id="hud-money">💰 Rp 150.000</div>
     <div class="chip" id="hud-energy">⚡ <span class="energy"><i></i></span></div>
-    <div class="chip" id="hud-rel">❤️ 70 · 🎓 70 · 🧠 60</div>
-    <div class="chip" id="hud-temp">🎲 0</div>
+    <div class="chip" id="hud-rel">❤️ 70 · 🎓 70 · 🧠 60 · 🎲 0</div>
     <button class="chip pause" id="hud-pause" title="Jeda">⏸</button>
   `;
   app.appendChild(hud);
   els = {
     day: hud.querySelector('#hud-day'),
-    clock: hud.querySelector('#hud-clock'),
     money: hud.querySelector('#hud-money'),
     energy: hud.querySelector('#hud-energy .energy i'),
     rel: hud.querySelector('#hud-rel'),
-    temp: hud.querySelector('#hud-temp'),
   };
   hud.querySelector('#hud-pause').title = tr('Jeda', 'Pause');
   hud.querySelector('#hud-pause').addEventListener('click', () => handlers.onPause?.());
@@ -80,17 +95,34 @@ export function initHUD(app, handlers = {}) {
   controls.querySelector('#btn-phone').addEventListener('click', () => handlers.onPhone?.());
   if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
 
-  // hotbar: barang yang dipegang
-  const hotbar = document.createElement('div');
-  hotbar.id = 'hotbar';
-  hotbar.innerHTML = HOTBAR.map(
+  // hotbar: barang yang dipegang (isi mengikuti yang dimiliki)
+  hotbarEl = document.createElement('div');
+  hotbarEl.id = 'hotbar';
+  app.appendChild(hotbarEl);
+  renderHotbar();
+}
+
+function renderHotbar() {
+  hotbarSlots = availableHotbar();
+  if (!hotbarSlots.includes(selected)) selected = hotbarSlots.includes('rod') ? 'rod' : hotbarSlots[0];
+  const badge = (slot) => {
+    let n = 0;
+    if (slot === 'cup') n = S.bag?.coffee ?? 0;
+    else if (slot === 'coconut') n = S.bag?.coconut ?? 0;
+    else if (slot === 'fish') n = fishStockCount();
+    return n > 0 ? `<i class="badge">${n}</i>` : '';
+  };
+  hotbarEl.innerHTML = hotbarSlots.map(
     (slot, i) =>
       `<button data-slot="${slot}" class="${slot === selected ? 'active' : ''}" aria-label="Slot ${i + 1}">
-        <b>${i + 1}</b><span>${['📱', '🎣', '☕', '💵', '📖', '🥥', '🐟', '👝'][i]}</span>
+        <b>${i + 1}</b><span>${ICONS[slot]}</span>${badge(slot)}
       </button>`
   ).join('');
-  app.appendChild(hotbar);
-  hotbar.querySelectorAll('[data-slot]').forEach((b) => b.addEventListener('click', () => selectSlot(b.dataset.slot)));
+  hotbarEl.querySelectorAll('[data-slot]').forEach((b) => b.addEventListener('click', () => selectSlot(b.dataset.slot)));
+}
+
+export function syncHotbar() {
+  renderHotbar();
 }
 
 function setText(key, el, value) {
@@ -101,20 +133,24 @@ function setText(key, el, value) {
 
 export function updateHUD() {
   const cuaca = { cerah: '☀️', mendung: '☁️', hujan: '🌧️' }[S.weather] ?? '';
-  setText('day', els.day, `📅 ${tr('Hari', 'Day')} ${S.day} ${cuaca}`);
-  setText('clock', els.clock, `🕐 ${fmtClock()}`);
+  setText('day', els.day, `📅 ${tr('Hari', 'Day')} ${S.day} ${cuaca} · 🕐 ${fmtClock()}`);
   setText('money', els.money, `💰 Rp ${fmt(S.money)}`);
-  setText('rel', els.rel, `❤️ ${Math.round(S.trust)} · 🎓 ${Math.round(S.hope)} · 🧠 ${Math.round(S.self)}`);
-  setText('temp', els.temp, `🎲 ${Math.round(S.temptation)}`);
+  setText('rel', els.rel, `❤️ ${Math.round(S.trust)} · 🎓 ${Math.round(S.hope)} · 🧠 ${Math.round(S.self)} · 🎲 ${Math.round(S.temptation)}`);
   const danger = S.temptation >= 70;
   if (last.tempDanger !== danger) {
     last.tempDanger = danger;
-    els.temp.classList.toggle('danger', danger);
+    els.rel.classList.toggle('danger', danger);
   }
   const energy = `${Math.max(0, Math.min(100, Math.round(S.energy)))}%`;
   if (last.energy !== energy) {
     last.energy = energy;
     els.energy.style.width = energy;
+  }
+  // hotbar berubah kalau item yang dimiliki berubah
+  const sig = `${availableHotbar().join(',')}|${S.bag?.coffee ?? 0}|${S.bag?.coconut ?? 0}|${fishStockCount()}`;
+  if (last.hotbarSig !== sig) {
+    last.hotbarSig = sig;
+    renderHotbar();
   }
 }
 
