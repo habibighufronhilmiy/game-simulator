@@ -1096,5 +1096,5 @@ body.big-text .shop-row small {
   color: var(--text);
   font-size: 16px;
   line-height: 1.6;
-  z-index: 100;
+  z-index: 300;
 }

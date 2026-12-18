@@ -19,6 +19,7 @@ import {
   recordEnding,
   normalizeSave,
   SAVE_KEY,
+  clearSave,
 } from './state.js';
 import { EVENTS, fmt } from './data.js';
 import * as ui from './ui.js';
@@ -33,6 +34,7 @@ let renderer;
 try {
   renderer = new THREE.WebGLRenderer({ antialias: true });
 } catch {
+  document.getElementById('boot')?.remove();
   const el = document.createElement('div');
   el.id = 'webgl-fallback';
   el.innerHTML = '😢 Browser ini tidak mendukung WebGL.<br>Coba Chrome/Firefox terbaru atau aktifkan akselerasi grafis.';
@@ -659,12 +661,8 @@ function finish(ending) {
   ended = true;
   recordEnding(ending.id);
   ui.setPrompt(null);
-  // save lama dari hari terakhir tidak boleh bisa dilanjutkan lagi
-  try {
-    localStorage.removeItem('sunda-simulator-v1');
-  } catch {
-    /* storage diblokir */
-  }
+  // save utama DAN cadangan dihapus: game tamat tidak boleh dilanjutkan lagi
+  clearSave();
   ui.showEnding(ending, () => startGame(false));
 }
 

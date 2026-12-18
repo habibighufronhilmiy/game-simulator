@@ -264,7 +264,7 @@ export const EVENTS = [
         label: 'Bayar sebagian Rp 100.000.',
         labelEn: 'Pay part, Rp 100,000.',
         cond: (s) => s.money >= 100000,
-        effect: { money: -100000, debt: -100000, log: 'Bapak mencicil utang pinjol.' },
+        effect: { payPartial: 100000, log: 'Bapak mencicil utang pinjol.' },
         after: [
           {
             who: 'Kang Asep',

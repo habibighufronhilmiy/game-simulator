@@ -58,6 +58,16 @@ export function save() {
   }
 }
 
+// Hapus save utama DAN cadangan (dipakai saat game tamat).
+export function clearSave() {
+  try {
+    localStorage.removeItem(SAVE_KEY);
+    localStorage.removeItem(BACKUP_KEY);
+  } catch {
+    /* storage diblokir */
+  }
+}
+
 const num = (v, def, min, max) => (Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : def);
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : null);
 
@@ -184,8 +194,15 @@ export function applyEffect(effect = {}) {
   if (effect.rel) addRel(effect.rel);
   if (effect.energy) S.energy = Math.max(0, Math.min(100, S.energy + effect.energy));
   if (effect.debt) {
+    const wasZero = S.debt === 0;
     S.debt = Math.max(0, S.debt + effect.debt);
-    if (effect.debt > 0) S.debtDueDay = S.day + 5;
+    if (effect.debt > 0 && wasZero) S.debtDueDay = S.day + 5;
+  }
+  // bayar sebagian: tidak pernah lebih dari uang atau sisa utang
+  if (effect.payPartial) {
+    const pay = Math.min(effect.payPartial, S.money, S.debt);
+    S.money -= pay;
+    S.debt -= pay;
   }
   if (effect.payDebt) {
     const pay = Math.min(S.money, S.debt);
@@ -238,9 +255,11 @@ export function buyItem(id) {
 export function borrow(amount) {
   const total = Math.round(amount * 1.2);
   if (S.debt + total > LOAN_CAP) return 'cap';
+  const wasZero = S.debt === 0;
   S.debt += total;
   S.money += amount;
-  S.debtDueDay = S.day + 5;
+  // tenggat hanya dibuat untuk utang baru, bukan diperpanjang tiap pinjam
+  if (wasZero) S.debtDueDay = S.day + 5;
   log(`Pinjam Rp ${amount} dari pinjol. Utang Rp ${S.debt}.`);
   return 'ok';
 }

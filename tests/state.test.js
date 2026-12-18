@@ -13,6 +13,8 @@ import {
   save,
   load,
   SAVE_KEY,
+  clearSave,
+  hasSave,
 } from '../src/state.js';
 import { FISH, EVENTS, ENDINGS } from '../src/data.js';
 
@@ -62,6 +64,15 @@ describe('ekonomi', () => {
     expect(borrow(100000)).toBe('ok');
     expect(borrow(100000)).toBe('cap');
     expect(S.debt).toBeLessThanOrEqual(300000);
+  });
+
+  it('tenggat utang tidak diperpanjang saat pinjam lagi', () => {
+    S.day = 3;
+    borrow(100000);
+    expect(S.debtDueDay).toBe(8);
+    S.day = 7;
+    borrow(100000);
+    expect(S.debtDueDay).toBe(8);
   });
 
   it('relationship dibatasi 0..100', () => {
@@ -149,6 +160,17 @@ describe('simpan/muat', () => {
     localStorage.setItem(SAVE_KEY, 'bukan json');
     expect(load()).toBe(false);
   });
+
+  it('clearSave menghapus save utama dan cadangan', () => {
+    save();
+    save(); // save kedua membuat cadangan
+    expect(localStorage.getItem(SAVE_KEY)).toBeTruthy();
+    expect(localStorage.getItem(`${SAVE_KEY}-backup`)).toBeTruthy();
+    clearSave();
+    expect(localStorage.getItem(SAVE_KEY)).toBeNull();
+    expect(localStorage.getItem(`${SAVE_KEY}-backup`)).toBeNull();
+    expect(hasSave()).toBe(false);
+  });
 });
 
 describe('efek', () => {
@@ -156,6 +178,14 @@ describe('efek', () => {
     S.money = 10000;
     applyEffect({ money: -100000 });
     expect(S.money).toBe(0);
+  });
+
+  it('bayar sebagian tidak melebihi sisa utang', () => {
+    S.debt = 50000;
+    S.money = 150000;
+    applyEffect({ payPartial: 100000 });
+    expect(S.debt).toBe(0);
+    expect(S.money).toBe(100000);
   });
 });
 
