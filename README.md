@@ -40,6 +40,11 @@ Di HP: joystick kiri bawah untuk jalan, geser layar untuk melihat sekeliling, to
 - Tiga meter hubungan: kepercayaan Teteh, harapan Dul, kendali diri Bapak.
 - Meter godaan judi: menang menaikkan lebih banyak daripada kalah; mancing/kerja menurunkannya.
 - Ekonomi bertekanan: biaya harian (makan, listrik, kitab Dul), kemungkinan pinjol dengan plafon.
+- Event acak bertag (keluarga, judi, utang, desa, kejutan) dipilih bertimbang tiap hari.
+- Cuaca harian (cerah/mendung/hujan) memengaruhi tampilan, harga ikan, dan suasana.
+- Aktivitas tambahan: jual ikan dengan harga naik-turun di pasar, ojek (butuh motor), jaga warung.
+- Agensi keluarga: kirim uang kitab, kunjungi Dul, telepon Teteh.
+- Ikatan dengan karakter lain (Mang Ocit, Kang Iwan, Kang Asep, Ustadz, Boss) yang membuka event khusus.
 - Rekap harian setelah tidur (pemasukan, pengeluaran, perubahan meter, pesan Teteh).
 - Energi dengan konsekuensi: begadang mengurangi energi besok dan memperkecil zona mancing.
 - Tujuan harian (3 per hari) dengan kompas penunjuk arah dan hadiah uang.

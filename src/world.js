@@ -24,6 +24,12 @@ let jumpTo = new THREE.Vector3();
 let elapsed = 0;
 let sceneRef = null;
 let lastNight = null;
+let weatherState = 'cerah';
+let rain = null;
+
+export function setWeather(w) {
+  weatherState = ['cerah', 'mendung', 'hujan'].includes(w) ? w : 'cerah';
+}
 
 // ---------- util ----------
 function std(color, opts = {}) {
@@ -570,6 +576,19 @@ export function buildWorld(scene) {
     clouds.push({ g: cg, speed: 0.4 + Math.random() * 0.5 });
   }
 
+  // hujan (partikel titik, muncul saat cuaca hujan)
+  const drops = new Float32Array(500 * 3);
+  for (let i = 0; i < 500; i++) {
+    drops[i * 3] = (Math.random() - 0.5) * 90;
+    drops[i * 3 + 1] = Math.random() * 25;
+    drops[i * 3 + 2] = (Math.random() - 0.5) * 90;
+  }
+  const rainGeo = new THREE.BufferGeometry();
+  rainGeo.setAttribute('position', new THREE.BufferAttribute(drops, 3));
+  rain = new THREE.Points(rainGeo, new THREE.PointsMaterial({ color: 0xaecbe0, size: 0.12, transparent: true, opacity: 0.6 }));
+  rain.visible = false;
+  scene.add(rain);
+
   // lampu warung di malam hari
   lantern = new THREE.PointLight(0xffc46a, 0, 16, 2);
   lantern.position.set(13, 2.4, -11);
@@ -637,11 +656,14 @@ export function updateWorld(dt, minutes = 720) {
   const ang = ((minutes - 360) / 1440) * Math.PI * 2;
   const elev = Math.sin(ang);
   sunLight.position.set(Math.cos(ang) * 55, Math.max(elev, -0.25) * 55, 20);
-  sunLight.intensity = Math.max(0, elev) * 2.2 + 0.12;
+  sunLight.intensity =
+    (Math.max(0, elev) * 2.2 + 0.12) * (weatherState === 'hujan' ? 0.6 : weatherState === 'mendung' ? 0.85 : 1);
   sunLight.color.copy(tmpA.set('#ffd9a0')).lerp(tmpB.set('#ff8a4a'), Math.max(0, 1 - Math.max(0, elev) * 2.5));
   hemiLight.intensity = 0.3 + Math.max(0, elev) * 0.9;
   const night = elev < 0.08;
   const sky = skyColor(minutes);
+  if (weatherState === 'hujan') sky.lerp(tmpB.set('#7f8a96'), 0.45);
+  else if (weatherState === 'mendung') sky.lerp(tmpB.set('#aab4bd'), 0.25);
   if (sceneRef) {
     sceneRef.background.copy(sky);
     sceneRef.fog.color.copy(sky);
@@ -692,6 +714,20 @@ export function updateWorld(dt, minutes = 720) {
     const dz = nz - w.obj.position.z;
     if (Math.hypot(dx, dz) > 0.001) w.obj.rotation.y = Math.atan2(dx, dz);
     w.obj.position.set(nx, 0, nz);
+  }
+
+  // hujan
+  if (rain) {
+    rain.visible = weatherState === 'hujan';
+    if (rain.visible) {
+      const pos = rain.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        let y = pos.getY(i) - dt * 22;
+        if (y < 0) y = 25;
+        pos.setY(i, y);
+      }
+      pos.needsUpdate = true;
+    }
   }
 
   // ikan lompat

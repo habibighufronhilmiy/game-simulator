@@ -1,5 +1,5 @@
 import { chatMessages, SHOP, SLOT_SYMBOLS, fmt, FISH } from './data.js';
-import { S, buyItem, buyPancingan, borrow, payDebt, fmtClock, LOAN_CAP, addTemptation } from './state.js';
+import { S, buyItem, buyPancingan, borrow, payDebt, fmtClock, LOAN_CAP, addTemptation, addTrust, advanceTime } from './state.js';
 import { updateHUD, toast, floatText } from './hud.js';
 import { sfx } from './audio.js';
 import { tr } from './i18n.js';
@@ -72,7 +72,10 @@ function render(tab = 'chat') {
     };
     b.querySelector('span').textContent = labels[b.dataset.tab];
   });
-  if (tab === 'chat') body.innerHTML = renderChat();
+  if (tab === 'chat') {
+    body.innerHTML = renderChat();
+    bindCall();
+  }
   if (tab === 'toko') {
     body.innerHTML = renderShop();
     bindShop();
@@ -108,7 +111,14 @@ function render(tab = 'chat') {
       <div class="shop-row">
         <div><b>${tr('Level', 'Level')} ${1 + Math.floor((S.skill?.fishing ?? 0) / 5)}</b>
         <small>${S.skill?.fishing ?? 0} ${tr('tangkapan', 'catches')}</small></div>
-      </div>`;
+      </div>
+      <div class="shop-section">🤝 ${tr('Ikatan', 'Bonds')}</div>
+      ${Object.entries(S.bonds ?? {})
+        .map(([k, v]) => {
+          const names = { ocit: 'Mang Ocit', iwan: 'Kang Iwan', asep: 'Kang Asep', ustadz: 'Ustadz', boss: tr('Boss Judi', 'Gambling Boss') };
+          return `<div class="shop-row"><div><b>${names[k] ?? k}</b></div><span>${v > 0 ? '❤️'.repeat(Math.min(v, 5)) : '·'}</span></div>`;
+        })
+        .join('')}`;
   }
   body.scrollTop = body.scrollHeight;
 }
@@ -127,7 +137,24 @@ function renderChat() {
         </div>`
         )
         .join('')}
-    </div>`;
+    </div>
+    <button id="call-teteh" class="call-btn" ${S.callToday ? 'disabled' : ''}>
+      📞 ${S.callToday ? tr('Sudah menelepon hari ini', 'Already called today') : tr('Telepon Teteh', 'Call Teteh')}
+    </button>`;
+}
+
+function bindCall() {
+  const btn = body.querySelector('#call-teteh');
+  if (!btn) return;
+  btn.addEventListener('click', () => {
+    if (S.callToday) return;
+    S.callToday = true;
+    addTrust(5);
+    advanceTime(30);
+    sfx.click();
+    toast(tr('Kalian menelepon 10 menit. Teteh ketawa.', 'You talked for 10 minutes. Teteh laughed.'));
+    render('chat');
+  });
 }
 
 function renderShop() {

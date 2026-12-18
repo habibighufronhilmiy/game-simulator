@@ -57,6 +57,7 @@ export function initHUD(app, handlers = {}) {
 
   toastEl = document.createElement('div');
   toastEl.id = 'toast';
+  toastEl.setAttribute('aria-live', 'polite');
   app.appendChild(toastEl);
 
   compassEl = document.createElement('div');
@@ -99,7 +100,8 @@ function setText(key, el, value) {
 }
 
 export function updateHUD() {
-  setText('day', els.day, `📅 ${tr('Hari', 'Day')} ${S.day}`);
+  const cuaca = { cerah: '☀️', mendung: '☁️', hujan: '🌧️' }[S.weather] ?? '';
+  setText('day', els.day, `📅 ${tr('Hari', 'Day')} ${S.day} ${cuaca}`);
   setText('clock', els.clock, `🕐 ${fmtClock()}`);
   setText('money', els.money, `💰 Rp ${fmt(S.money)}`);
   setText('rel', els.rel, `❤️ ${Math.round(S.trust)} · 🎓 ${Math.round(S.hope)} · 🧠 ${Math.round(S.self)}`);

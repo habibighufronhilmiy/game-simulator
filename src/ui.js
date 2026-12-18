@@ -44,6 +44,7 @@ export function initUI(h) {
   dialogLayer.id = 'dialog-layer';
   dialogBox = document.createElement('div');
   dialogBox.id = 'dialog-box';
+  dialogBox.setAttribute('aria-live', 'polite');
   dialogLayer.appendChild(dialogBox);
   app.appendChild(dialogLayer);
 

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import './style.css';
-import { buildWorld, updateWorld, setDulVisit } from './world.js';
+import { buildWorld, updateWorld, setDulVisit, setWeather } from './world.js';
 import { Player } from './player.js';
 import {
   S,
@@ -11,7 +11,6 @@ import {
   sleep,
   advanceTime,
   pickFish,
-  fishValue,
   speedMult,
   checkEnding,
   applyEffect,
@@ -21,11 +20,15 @@ import {
   SAVE_KEY,
   clearSave,
   addTemptation,
+  addHope,
+  addBond,
+  sellFish,
+  fishStockValue,
   completeGoal,
   goalDone,
   rollGoals,
 } from './state.js';
-import { EVENTS, fmt } from './data.js';
+import { EVENTS, RANDOM_EVENTS, fmt } from './data.js';
 import * as ui from './ui.js';
 import { isMuted, setMuted, sfx, startAmbience, stopAmbience, getVolumes, setVolume, setMood } from './audio.js';
 import { ViewModel } from './viewmodel.js';
@@ -383,38 +386,90 @@ async function interact(id) {
 }
 
 async function pasarFlow() {
-  const i = await ui.playChoice(
-    [{ who: 'Penjual pasar', text: 'Pasar ramai euy. Mau belanja atawa bantu angkut barang?', en: 'The market is busy. Shopping, or help carry goods?' }],
-    [
-      { label: tr('Belanja (buka toko)', 'Shop (open store)') },
-      {
-        label: tr('Bantu angkut barang', 'Help carry goods'),
-        sub: S.jobToday ? tr('sudah kerja hari ini', 'already worked today') : tr('+Rp 40.000, -15 energi', '+Rp 40,000, -15 energy'),
-      },
-      { label: tr('Balik', 'Leave') },
-    ]
-  );
-  if (i === 0) {
-    ui.openPhone('toko');
-  } else if (i === 1) {
-    if (S.jobToday) {
-      await ui.playDialog([{ who: 'Penjual pasar', text: 'Hari ini sudah kerja. Besok lagi atuh.', en: 'You already worked today. Tomorrow, then.' }]);
+  for (;;) {
+    const stock = Object.values(S.fishStock).reduce((a, b) => a + b, 0);
+    const i = await ui.playChoice(
+      [{ who: 'Penjual pasar', text: 'Pasar ramai euy. Mau apa?', en: 'The market is busy. What will it be?' }],
+      [
+        { label: tr('Belanja (buka toko)', 'Shop (open store)') },
+        {
+          label: tr('Bantu angkut barang', 'Help carry goods'),
+          sub: S.jobToday ? tr('sudah kerja hari ini', 'already worked today') : tr('+Rp 40.000, -15 energi', '+Rp 40,000, -15 energy'),
+        },
+        {
+          label: tr('Ngojek', 'Ride-hailing'),
+          sub: !S.items.motor
+            ? tr('butuh motor', 'needs a scooter')
+            : S.ojekToday
+              ? tr('sudah hari ini', 'already today')
+              : tr('+Rp 25.000', '+Rp 25,000'),
+        },
+        {
+          label: tr(`Jual ikan (${stock} ekor)`, `Sell fish (${stock})`),
+          sub: stock ? `Rp ${fmt(fishStockValue())}` : tr('keranjang kosong', 'basket empty'),
+        },
+        { label: tr('Balik', 'Leave') },
+      ]
+    );
+    if (i === 4) return;
+    if (i === 0) {
+      ui.openPhone('toko');
       return;
     }
-    if (S.energy < 15) {
-      await ui.playDialog([{ who: 'Penjual pasar', text: 'Badan capek? Tidur heula atuh.', en: 'Tired? Go sleep first.' }]);
-      return;
+    if (i === 1) {
+      if (S.jobToday) {
+        await ui.playDialog([{ who: 'Penjual pasar', text: 'Hari ini sudah kerja. Besok lagi atuh.', en: 'You already worked today. Tomorrow, then.' }]);
+        continue;
+      }
+      if (S.energy < 15) {
+        await ui.playDialog([{ who: 'Penjual pasar', text: 'Badan capek? Tidur heula atuh.', en: 'Tired? Go sleep first.' }]);
+        continue;
+      }
+      S.jobToday = true;
+      S.energy -= 15;
+      S.money += 40000;
+      addTemptation(-8);
+      advanceTime(120);
+      sfx.coin();
+      ui.floatText('+Rp 40.000');
+      await ui.playDialog([
+        { who: 'Penjual pasar', text: 'Hatur nuhun! Ini upahnya. Keringat mah berkah.', en: 'Thank you! Here is your pay. Sweat is a blessing.' },
+      ]);
+      continue;
     }
-    S.jobToday = true;
-    S.energy -= 15;
-    S.money += 40000;
-    addTemptation(-8);
-    advanceTime(120);
-    sfx.coin();
-    ui.floatText('+Rp 40.000');
-    await ui.playDialog([
-      { who: 'Penjual pasar', text: 'Hatur nuhun! Ini upahnya. Keringat mah berkah.', en: 'Thank you! Here is your pay. Sweat is a blessing.' },
-    ]);
+    if (i === 2) {
+      if (!S.items.motor) {
+        await ui.playDialog([{ who: 'Penjual pasar', text: 'Ngojek mah kudu boga motor heula, Aa.', en: 'You need a scooter for ride-hailing, Aa.' }]);
+        continue;
+      }
+      if (S.ojekToday) {
+        await ui.playDialog([{ who: 'Penjual pasar', text: 'Hari ini sudah narik. Istirahat atuh.', en: 'You already drove today. Rest.' }]);
+        continue;
+      }
+      S.ojekToday = true;
+      S.energy -= 10;
+      S.money += 25000;
+      advanceTime(60);
+      sfx.coin();
+      ui.floatText('+Rp 25.000');
+      await ui.playDialog([{ who: 'Penumpang', text: 'Nuhun, Bang! Jalan sekali deui ka pasar.', en: 'Thanks, Bang! One more trip to the market.' }]);
+      continue;
+    }
+    if (i === 3) {
+      if (!stock) {
+        await ui.playDialog([{ who: 'Penjual ikan', text: 'Keranjangna kosong, Aa. Mancing heula di kolam.', en: 'Your basket is empty, Aa. Go fish first.' }]);
+        continue;
+      }
+      const total = sellFish();
+      sfx.coin();
+      ui.floatText(`+Rp ${fmt(total)}`);
+      await ui.playDialog([
+        {
+          who: 'Penjual ikan',
+          text: tr(`Ikan na dijual Rp ${fmt(total)}. Harga poé ieu alus!`, `Sold for Rp ${fmt(total)}. Good price today!`),
+        },
+      ]);
+    }
   }
 }
 
@@ -438,6 +493,7 @@ async function wargaFlow() {
   ];
   S.today.talk = true;
   addTemptation(-1);
+  addBond('iwan', 2);
   await ui.playDialog([lines[Math.floor(Math.random() * lines.length)]]);
 }
 
@@ -456,20 +512,21 @@ async function mancingFlow() {
   const fish = pickFish();
   const success = await ui.fishingGame(fish.difficulty ?? 0.3);
   if (success) {
-    const value = fishValue(fish);
-    S.money += value;
+    S.fishStock[fish.name] = (S.fishStock[fish.name] || 0) + 1;
     S.collection[fish.name] = (S.collection[fish.name] || 0) + 1;
     S.skill.fishing = (S.skill.fishing || 0) + 1;
     S.today.casts += 1;
     addTemptation(-4);
-    sfx.coin();
-    ui.floatText(`+Rp ${fmt(value)}`);
-    shake(0.6);
-    ui.toast(tr(`Dapat ${fish.name}! +Rp ${fmt(value)}`, `Caught a ${fish.nameEn}! +Rp ${fmt(value)}`));
+    sfx.catch();
+    shake(0.4);
+    ui.toast(tr(`${fish.name} masuk keranjang!`, `${fish.nameEn} added to your basket!`));
     await ui.playDialog([
       {
         who: '',
-        text: tr(`Hoki! ${fish.name} segede lengan. Dijual Rp ${fmt(value)}.`, `Lucky! A ${fish.nameEn} the size of your arm. Sold for Rp ${fmt(value)}.`),
+        text: tr(
+          `Hoki! ${fish.name} segede lengan. Bawa ke pasar buat dijual.`,
+          `Lucky! A ${fish.nameEn} the size of your arm. Take it to the market to sell.`
+        ),
       },
     ]);
   } else {
@@ -491,10 +548,14 @@ async function warungFlow() {
         { label: 'Nyetel kopi (Rp 10.000)', en: 'Order coffee (Rp 10,000)', sub: tr('+20 energi', '+20 energy') },
         { label: 'Main dadu', en: 'Play dice', sub: tr('menang dibayar 1,8x', 'wins pay 1.8x') },
         { label: 'Ngobrol', en: 'Chat' },
+        {
+          label: tr('Jaga warung', 'Tend the warung'),
+          sub: S.warungToday ? tr('sudah hari ini', 'already today') : tr('+Rp 30.000, -15 energi', '+Rp 30,000, -15 energy'),
+        },
         { label: 'Balik', en: 'Leave' },
       ]
     );
-    if (i === 3) return;
+    if (i === 4) return;
     if (i === 0) {
       if (S.money < 10000) {
         await ui.playDialog([{ who: 'Mang Ocit', text: 'Duitna teu aya euy. Mancing heula atuh!', en: 'No money, euy. Go fishing first!' }]);
@@ -514,6 +575,7 @@ async function warungFlow() {
     } else if (i === 2) {
       S.today.talk = true;
       addTemptation(-2);
+      addBond('ocit', 1);
       const lines = [
         {
           who: 'Mang Ocit',
@@ -527,6 +589,25 @@ async function warungFlow() {
         },
       ];
       await ui.playDialog([lines[Math.floor(Math.random() * lines.length)]]);
+    } else if (i === 3) {
+      if (S.warungToday) {
+        await ui.playDialog([{ who: 'Mang Ocit', text: 'Hari ini sudah bantu. Istirahat atuh.', en: 'You already helped today. Rest.' }]);
+        continue;
+      }
+      if (S.energy < 15) {
+        await ui.playDialog([{ who: 'Mang Ocit', text: 'Badan capek? Kopi heula atuh.', en: 'Tired? Coffee first.' }]);
+        continue;
+      }
+      S.warungToday = true;
+      S.energy -= 15;
+      S.money += 30000;
+      addTemptation(-3);
+      addBond('ocit', 2);
+      advanceTime(120);
+      sfx.coin();
+      ui.floatText('+Rp 30.000');
+      await ui.playDialog([{ who: 'Mang Ocit', text: 'Warung rame! Ieu upahna. Nuhun, Aa.', en: 'Busy warung! Here is your pay. Thanks, Aa.' }]);
+      continue;
     } else {
       await daduFlow();
     }
@@ -628,11 +709,39 @@ async function rumahFlow() {
 }
 
 async function pesantrenFlow() {
-  await ui.playDialog([
-    { who: 'Ustadz', text: 'Bapak Ujang! Dul sedang hafalan, tidak boleh diganggu.', en: 'Bapak Ujang! Dul is memorizing, he cannot be disturbed.' },
-    { who: 'Ustadz', text: 'Tapi... kiriman kitabnya sudah lama belum masuk, Pak.', en: 'But... the book payment has not come in for a while, Pak.' },
-    { who: 'Dul', text: 'Bapak! Kadieu atuh mun aya libur. Dul bade nunjukkeun hafalan anyar.', en: 'Bapak! Come by when I am on break. I want to show you my new memorization.' },
-  ]);
+  for (;;) {
+    const i = await ui.playChoice(
+      [{ who: 'Ustadz', text: 'Assalamualaikum, Bapak Ujang. Aya kersa naon?', en: 'Peace be upon you, Bapak Ujang. What brings you here?' }],
+      [
+        { label: tr('Kirim uang kitab (Rp 50.000)', 'Send book money (Rp 50,000)'), sub: tr('+harapan Dul', '+Dul hope') },
+        { label: tr('Kunjungi Dul', 'Visit Dul') },
+        { label: tr('Balik', 'Leave') },
+      ]
+    );
+    if (i === 2) return;
+    if (i === 0) {
+      if (S.money < 50000) {
+        await ui.playDialog([{ who: 'Ustadz', text: 'Teu kunanaon, Bapak. Mun aya rezeki, kirimkeun deui.', en: 'That is fine, Bapak. When you have money, send it again.' }]);
+        continue;
+      }
+      S.money -= 50000;
+      addHope(8);
+      addBond('ustadz', 2);
+      advanceTime(30);
+      sfx.coin();
+      await ui.playDialog([
+        { who: 'Ustadz', text: 'Alhamdulillah. Kitabna geura-giru meuli. Dul pasti bungah.', en: 'Alhamdulillah. The book will be bought soon. Dul will be happy.' },
+      ]);
+      continue;
+    }
+    addHope(5);
+    addBond('ustadz', 1);
+    advanceTime(60);
+    await ui.playDialog([
+      { who: 'Dul', text: 'Bapak! Dul geus hafal surah anyar. Bapak ngadamelkeun?', en: 'Bapak! I memorized a new surah. Will you listen?' },
+      { who: 'Dul', text: '...Alhamdulillah. Dul bagja Bapak datang.', en: '...Alhamdulillah. I am happy you came.' },
+    ]);
+  }
 }
 
 // ---------- event cerita ----------
@@ -676,11 +785,43 @@ async function playEvent(ev) {
 async function maybeEvent() {
   if (!started || ended || eventBusy || ui.isBusy() || S.day > MAX_DAY) return;
   const ev = EVENTS.find((e) => S.day >= e.day && !S.seenEvents.includes(e.id) && (!e.cond || e.cond(S)));
-  if (!ev) return;
+  if (ev) {
+    eventBusy = true;
+    try {
+      await playEvent(ev);
+      if (!S.seenEvents.includes(ev.id)) S.seenEvents.push(ev.id);
+    } finally {
+      eventBusy = false;
+      save();
+    }
+    return;
+  }
+  // satu event acak per hari (hari 1 khusus tutorial), dipilih bertimbang sesuai tag & kondisi
+  if (S.randomDay === S.day || S.day < 2) return;
+  const pool = RANDOM_EVENTS.filter((e) => !S.randomSeen.includes(e.id) && (!e.cond || e.cond(S)));
+  if (!pool.length) return;
+  const weight = (e) => {
+    let w = e.weight ?? 1;
+    if (e.tags?.includes('judi')) w *= 1 + S.temptation / 40;
+    if (e.tags?.includes('keluarga')) w *= 1 + (100 - S.trust) / 70;
+    if (e.tags?.includes('utang')) w *= S.debt > 0 ? 2.5 : 0.5;
+    return w;
+  };
+  const total = pool.reduce((a, e) => a + weight(e), 0);
+  let roll = Math.random() * total;
+  let chosen = pool[0];
+  for (const e of pool) {
+    roll -= weight(e);
+    if (roll <= 0) {
+      chosen = e;
+      break;
+    }
+  }
   eventBusy = true;
   try {
-    await playEvent(ev);
-    if (!S.seenEvents.includes(ev.id)) S.seenEvents.push(ev.id);
+    await playEvent(chosen);
+    S.randomDay = S.day;
+    S.randomSeen.push(chosen.id);
   } finally {
     eventBusy = false;
     save();
@@ -920,6 +1061,7 @@ function animate() {
 
   updateWorld(dt, S.clock);
   setDulVisit(S.day >= 12);
+  setWeather(S.weather);
   setMood(S.clock >= 18 * 60 || S.clock < 6 * 60 ? 'night' : 'day');
   if (storageError && !warnedStorage) {
     warnedStorage = true;

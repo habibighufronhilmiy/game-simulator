@@ -21,22 +21,23 @@ Status pekerjaan besar. `[x]` selesai, `[ ]` belum.
 
 ## Fase 2 — konten dan replay
 
-- [ ] 60+ event acak bertag
-- [ ] Alur karakter: Kang Iwan, Mang Ocit, Asep, Ustadz, boss judi
-- [ ] 3 aktivitas baru: jual ikan harga naik-turun, ojek, jaga warung
-- [ ] Agensi keluarga: kirim uang, telepon Teteh, kunjungi Dul
+- [ ] 60+ event acak bertag (baru 20, sistem pemilihan bertimbang sudah jalan)
+- [ ] Alur karakter penuh (sudah ada ikatan + event khusus tiap karakter)
+- [x] 3 aktivitas baru: jual ikan harga naik-turun, ojek, jaga warung
+- [x] Agensi keluarga: kirim uang, telepon Teteh, kunjungi Dul
 - [x] Ending bertambah (5 → 8) + epilog per anggota keluarga
 - [x] Galeri ending (ditampilkan di layar awal)
 - [x] New Game+ (skill & koleksi terbawa)
 - [x] Tingkat kesulitan: Santai, Normal, Pinjol Ganas
-- [ ] Cuaca dan spot mancing kedua
-- [ ] Motor/mobil membuka manfaat baru (ojek/lokasi)
+- [x] Cuaca (hujan/mendung/cerah memengaruhi tampilan & harga ikan)
+- [ ] Spot mancing kedua (sungai) dengan ikan berbeda menurut waktu
+- [x] Motor/mobil membuka manfaat baru (ojek; mobil menaikkan kepercayaan)
 
 ## Fase 3 — polish dan rilis
 
 - [ ] Aset 3D low-poly (Kenney/Quaternius) + interior
 - [ ] Musik sungguhan (kecapi/suling) + azan penanda waktu
 - [ ] Gabungkan geometri / InstancedMesh, uji 30 fps di Android kelas bawah
-- [ ] Aksesibilitas: remap tombol, mode buta warna, aria-live
+- [ ] Aksesibilitas lengkap: remap tombol, mode buta warna (aria-live sudah ada)
 - [ ] Multi save slot + pengaturan gamepad
 - [ ] Play Store: cek kebijakan judi simulasi, putuskan monetisasi

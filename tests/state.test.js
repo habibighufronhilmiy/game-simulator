@@ -15,6 +15,9 @@ import {
   SAVE_KEY,
   clearSave,
   hasSave,
+  fishStockValue,
+  fishStockCount,
+  sellFish,
 } from '../src/state.js';
 import { FISH, EVENTS, ENDINGS } from '../src/data.js';
 
@@ -112,6 +115,16 @@ describe('mancing', () => {
     const v0 = fishValue(fish);
     S.pancingan = 2;
     expect(fishValue(fish)).toBeGreaterThan(v0);
+  });
+
+  it('jual ikan mengikuti harga pasar dan mengosongkan keranjang', () => {
+    S.fishStock = { 'Ikan Mujair': 2 };
+    const v = fishStockValue();
+    expect(v).toBeGreaterThan(0);
+    expect(fishStockCount()).toBe(2);
+    expect(sellFish()).toBe(v);
+    expect(S.money).toBe(150000 + v);
+    expect(fishStockCount()).toBe(0);
   });
 });
 

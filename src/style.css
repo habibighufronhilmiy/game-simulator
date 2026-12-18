@@ -585,6 +585,26 @@ body.touch #hotbar button {
   line-height: 1.5;
 }
 
+.call-btn {
+  margin-top: 14px;
+  width: 100%;
+  background: #2f5d3a;
+  color: #eaf5e0;
+  border: none;
+  border-radius: 10px;
+  padding: 11px;
+  font-weight: 800;
+  font-size: 13.5px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.call-btn:disabled {
+  background: #b8b0a2;
+  color: #6a6154;
+  cursor: default;
+}
+
 /* bank */
 .bank-card {
   background: linear-gradient(150deg, #2f5d3a, #16301f);

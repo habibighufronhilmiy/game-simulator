@@ -1,6 +1,8 @@
 // Semua konten game: ikan, toko, event cerita, pesan HP, dan ending.
 // Setiap teks punya versi Indonesia dan Inggris (field "en"/"labelEn"/dst).
 
+export { RANDOM_EVENTS } from './random-events.js';
+
 export const FISH = [
   { name: 'Ikan Mujair', nameEn: 'Tilapia', base: 12000, weight: 34, difficulty: 0.15 },
   { name: 'Ikan Nila', nameEn: 'Nile Tilapia', base: 18000, weight: 26, difficulty: 0.3 },
@@ -174,7 +176,7 @@ export const EVENTS = [
       {
         label: 'Bayar utangnya.',
         labelEn: 'Pay the debt.',
-        effect: { payDebt: true, trust: 3, log: 'Bapak membayar utang pinjol.' },
+        effect: { payDebt: true, trust: 3, bonds: 'asep', log: 'Bapak membayar utang pinjol.' },
         after: [
           {
             who: 'Kang Asep',
@@ -326,7 +328,7 @@ export const EVENTS = [
       {
         label: 'Terima modal Rp 500.000. (rumah jadi jaminan)',
         labelEn: 'Take the Rp 500,000. (house as collateral)',
-        effect: { money: 500000, trust: -10, temptation: 20, flag: 'rumahJaminan', log: 'Bapak menerima modal judi dengan jaminan rumah.' },
+        effect: { money: 500000, trust: -10, temptation: 20, flag: 'rumahJaminan', bonds: 'boss', log: 'Bapak menerima modal judi dengan jaminan rumah.' },
         after: [
           {
             who: 'Boss Judi Online',

@@ -27,6 +27,14 @@ function createInitial() {
     goals: [],
     debt: 0,
     debtDueDay: 0,
+    weather: 'cerah',
+    fishStock: {},
+    bonds: { ocit: 0, iwan: 0, asep: 0, ustadz: 0, boss: 0 },
+    randomSeen: [],
+    randomDay: 0,
+    ojekToday: false,
+    warungToday: false,
+    callToday: false,
     pancingan: 0,
     items: { motor: false, mobil: false, renov: false },
     player: { x: 0, z: 16, yaw: 0 },
@@ -171,6 +179,24 @@ export function normalizeSave(raw) {
       : [],
     debt: num(raw.debt, 0, 0, 1e9),
     debtDueDay: Math.round(num(raw.debtDueDay, 0, 0, 999)),
+    weather: ['cerah', 'mendung', 'hujan'].includes(raw.weather) ? raw.weather : 'cerah',
+    fishStock: (() => {
+      const out = {};
+      const st = obj(raw.fishStock) ?? {};
+      for (const [k, v] of Object.entries(st)) if (Number.isFinite(v) && v > 0) out[k] = Math.round(v);
+      return out;
+    })(),
+    bonds: (() => {
+      const b = obj(raw.bonds) ?? {};
+      const out = {};
+      for (const k of ['ocit', 'iwan', 'asep', 'ustadz', 'boss']) out[k] = Math.round(num(b[k], 0, 0, 999));
+      return out;
+    })(),
+    randomSeen: Array.isArray(raw.randomSeen) ? raw.randomSeen.filter((x) => typeof x === 'string') : [],
+    randomDay: Math.round(num(raw.randomDay, 0, 0, 999)),
+    ojekToday: !!raw.ojekToday,
+    warungToday: !!raw.warungToday,
+    callToday: !!raw.callToday,
     pancingan: Math.round(num(raw.pancingan, 0, 0, SHOP.pancingan.length - 1)),
     items: { motor: !!items.motor, mobil: !!items.mobil, renov: !!items.renov },
     player: {
@@ -287,6 +313,11 @@ export function sleep() {
   S.clock = 6 * 60;
   S.energy = Math.max(20, 100 - latePenalty);
   S.jobToday = false;
+  S.ojekToday = false;
+  S.warungToday = false;
+  S.callToday = false;
+  const roll = Math.random();
+  S.weather = roll < 0.55 ? 'cerah' : roll < 0.8 ? 'mendung' : 'hujan';
   S.today = { casts: 0, phone: false, talk: false, coffee: false };
   rollGoals();
   save();
@@ -340,6 +371,39 @@ export function addRel(delta) {
   addTrust(delta);
 }
 
+export function addBond(who, amount) {
+  if (!(who in S.bonds)) return;
+  S.bonds[who] = Math.max(0, S.bonds[who] + amount);
+}
+
+// harga pasar ikan naik-turun tiap hari (0,7x - 1,3x; hujan sedikit lebih mahal)
+export function priceMult() {
+  const wave = 0.7 + 0.3 * (1 + Math.sin(S.day * 1.3));
+  const rain = S.weather === 'hujan' ? 1.15 : 1;
+  return wave * rain;
+}
+
+export function fishStockCount() {
+  return Object.values(S.fishStock).reduce((a, b) => a + b, 0);
+}
+
+export function fishStockValue() {
+  const base = Object.entries(S.fishStock).reduce((sum, [name, n]) => {
+    const f = FISH.find((f) => f.name === name);
+    return sum + (f ? f.base * n : 0);
+  }, 0);
+  return Math.round((base * fishCurrentTier().mult * priceMult()) / 500) * 500;
+}
+
+export function sellFish() {
+  if (!fishStockCount()) return 0;
+  const total = fishStockValue();
+  S.money += total;
+  S.fishStock = {};
+  log(`Jual ikan Rp ${total}.`);
+  return total;
+}
+
 export function applyEffect(effect = {}) {
   // uang tidak boleh minus: sisa biaya yang tak tertutup dianggap hangus
   if (effect.money) S.money = Math.max(0, S.money + effect.money);
@@ -367,6 +431,7 @@ export function applyEffect(effect = {}) {
   }
   if (effect.flag) S.flags[effect.flag] = true;
   if (effect.item) S.items[effect.item] = true;
+  if (effect.bonds) addBond(effect.bonds, 1);
   if (effect.log) log(effect.log);
 }
 
@@ -404,6 +469,7 @@ export function buyItem(id) {
   if (!spend(item.price)) return 'miskin';
   S.items[id] = true;
   if (id === 'renov') addRel(10); // Teteh senang rumah dipugar
+  if (id === 'mobil') addTrust(5); // gengsi kampung naik
   log(`Beli ${item.name}.`);
   return 'ok';
 }
