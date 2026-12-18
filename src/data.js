@@ -2,12 +2,12 @@
 // Setiap teks punya versi Indonesia dan Inggris (field "en"/"labelEn"/dst).
 
 export const FISH = [
-  { name: 'Ikan Mujair', nameEn: 'Tilapia', base: 8000, weight: 34 },
-  { name: 'Ikan Nila', nameEn: 'Nile Tilapia', base: 12000, weight: 26 },
-  { name: 'Ikan Sepat', nameEn: 'Gourami', base: 6000, weight: 20 },
-  { name: 'Ikan Lele', nameEn: 'Catfish', base: 15000, weight: 12 },
-  { name: 'Ikan Mas', nameEn: 'Carp', base: 22000, weight: 6 },
-  { name: 'Gurame Bapang', nameEn: 'Giant Gourami', base: 45000, weight: 2 },
+  { name: 'Ikan Mujair', nameEn: 'Tilapia', base: 8000, weight: 34, difficulty: 0.15 },
+  { name: 'Ikan Nila', nameEn: 'Nile Tilapia', base: 12000, weight: 26, difficulty: 0.3 },
+  { name: 'Ikan Sepat', nameEn: 'Gourami', base: 6000, weight: 20, difficulty: 0.1 },
+  { name: 'Ikan Lele', nameEn: 'Catfish', base: 15000, weight: 12, difficulty: 0.5 },
+  { name: 'Ikan Mas', nameEn: 'Carp', base: 22000, weight: 6, difficulty: 0.65 },
+  { name: 'Gurame Bapang', nameEn: 'Giant Gourami', base: 45000, weight: 2, difficulty: 0.9 },
 ];
 
 export const SHOP = {
@@ -380,6 +380,37 @@ export const EVENTS = [
             en: 'Fine. I believe you... even if it is hard.',
           },
         ],
+      },
+    ],
+  },
+  {
+    id: 'e_teteh_video',
+    day: 11,
+    cond: (s) => s.relationship >= 65,
+    effect: { rel: 5, log: 'Video call Teteh hangat.' },
+    lines: [
+      {
+        who: 'Teteh Rina (video call)',
+        text: 'Aa! Teteh barusan video call sama Dul. Katanya Bapak sekarang sering ke pesantren? Teteh senang...',
+        en: 'Aa! I just video-called Dul. He says you visit the pesantren often now? I am happy...',
+      },
+      {
+        who: 'Teteh Rina',
+        text: 'Pelan-pelan ya Aa. Teteh sama Dul cuma butuh Bapak sehat dan jujur.',
+        en: 'Slowly, Aa. Dul and I just need you healthy and honest.',
+      },
+    ],
+  },
+  {
+    id: 'e_teteh_diam',
+    day: 11,
+    cond: (s) => s.relationship < 40,
+    effect: { rel: -3, log: 'Teteh tidak membalas pesan.' },
+    lines: [
+      {
+        who: '',
+        text: 'Chat Bapak ke Teteh hanya dibaca. Tidak dibalas.',
+        en: "Bapak's messages to Teteh are only read. No reply.",
       },
     ],
   },

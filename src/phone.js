@@ -1,4 +1,4 @@
-import { chatMessages, SHOP, SLOT_SYMBOLS, fmt } from './data.js';
+import { chatMessages, SHOP, SLOT_SYMBOLS, fmt, FISH } from './data.js';
 import { S, buyItem, buyPancingan, borrow, payDebt, fmtClock } from './state.js';
 import { updateHUD, toast, floatText } from './hud.js';
 import { sfx } from './audio.js';
@@ -95,9 +95,19 @@ function render(tab = 'chat') {
       <div class="shop-section">🐟 ${tr('Koleksi Ikan', 'Fish Collection')}</div>
       ${
         col.length
-          ? col.map(([name, n]) => `<div class="shop-row"><div><b>${name}</b></div><span>×${n}</span></div>`).join('')
+          ? col
+              .map(([name, n]) => {
+                const f = FISH.find((x) => x.name === name);
+                return `<div class="shop-row"><div><b>${tr(name, f?.nameEn)}</b></div><span>×${n}</span></div>`;
+              })
+              .join('')
           : `<p class="legal-note">${tr('Belum ada ikan yang tercatat.', 'No fish recorded yet.')}</p>`
-      }`;
+      }
+      <div class="shop-section">🎣 ${tr('Skill Mancing', 'Fishing Skill')}</div>
+      <div class="shop-row">
+        <div><b>${tr('Level', 'Level')} ${1 + Math.floor((S.skill?.fishing ?? 0) / 5)}</b>
+        <small>${S.skill?.fishing ?? 0} ${tr('tangkapan', 'catches')}</small></div>
+      </div>`;
   }
   body.scrollTop = body.scrollHeight;
 }

@@ -19,7 +19,7 @@ export class ViewModel {
     this.group.add(this.hand);
 
     // lampu kecil supaya tangan tetap terlihat saat malam
-    const handLight = new THREE.PointLight(0xffe6c0, 1.4, 1.8, 2);
+    const handLight = new THREE.PointLight(0xffe6c0, 0.35, 2.0, 2);
     handLight.position.set(0.2, -0.1, -0.35);
     this.group.add(handLight);
 

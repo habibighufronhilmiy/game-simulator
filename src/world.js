@@ -9,6 +9,8 @@ import { npc, cat, chicken } from './npcs.js';
 const sway = []; // { obj, phase, speed, amp, axis }
 const rings = []; // penanda interaksi berdenyut
 const clouds = [];
+const wander = []; // ayam yang jalan-jalan
+let dulVisit = null;
 const windowMats = [];
 const glowMats = [];
 let sunLight = null;
@@ -482,6 +484,10 @@ export function buildWorld(scene) {
   swayify(ustadz.rig, 0.01, 1.1, 'y');
   const dul = npc(scene, { x: -2.6, z: -25.4, ry: -0.3, shirt: 0x5f9e46, kid: true, name: 'Dul', holds: 'kitab' });
   swayify(dul.rig, 0.015, 1.6, 'y');
+  // Dul datang libur ke rumah mulai hari ke-12
+  dulVisit = npc(scene, { x: -13.2, z: -3.6, ry: -1.2, shirt: 0x5f9e46, kid: true, name: 'Dul (libur)' });
+  dulVisit.group.visible = false;
+  swayify(dulVisit.rig, 0.015, 1.6, 'y');
   const iwan = npc(scene, { x: -11, z: 14, ry: Math.PI, shirt: 0x8a4a3b, name: 'Kang Iwan' });
   swayify(iwan.rig, 0.012, 1.2, 'y');
   const kucing = cat(scene, 11.4, -8.6);
@@ -493,6 +499,7 @@ export function buildWorld(scene) {
   ]) {
     const ayam = chicken(scene, cx, cz, white);
     swayify(ayam.head, 0.25, 2.4, 'x');
+    wander.push({ obj: ayam.group, cx, cz, r: 1 + Math.random() * 1.5, speed: 0.3 + Math.random() * 0.25, phase: Math.random() * 6 });
   }
 
   // sawah
@@ -618,6 +625,11 @@ function skyColor(min) {
   return skyTmp.set('#9ec9e8');
 }
 
+// Dul muncul di halaman rumah saat libur (hari 12+).
+export function setDulVisit(show) {
+  if (dulVisit) dulVisit.group.visible = show;
+}
+
 export function updateWorld(dt, minutes = 720) {
   elapsed += dt;
 
@@ -669,6 +681,17 @@ export function updateWorld(dt, minutes = 720) {
   for (const c of clouds) {
     c.g.position.x += c.speed * dt;
     if (c.g.position.x > 55) c.g.position.x = -55;
+  }
+
+  // ayam jalan-jalan
+  for (const w of wander) {
+    w.phase += dt * w.speed;
+    const nx = w.cx + Math.cos(w.phase) * w.r;
+    const nz = w.cz + Math.sin(w.phase * 0.8) * w.r * 0.7;
+    const dx = nx - w.obj.position.x;
+    const dz = nz - w.obj.position.z;
+    if (Math.hypot(dx, dz) > 0.001) w.obj.rotation.y = Math.atan2(dx, dz);
+    w.obj.position.set(nx, 0, nz);
   }
 
   // ikan lompat

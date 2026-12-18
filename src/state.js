@@ -1,6 +1,7 @@
 import { ENDINGS, FISH, SHOP } from './data.js';
 
 const SAVE_KEY = 'sunda-simulator-v1';
+const BACKUP_KEY = 'sunda-simulator-v1-backup';
 const SAVE_VERSION = 1;
 export const MAX_DAY = 14;
 
@@ -25,6 +26,7 @@ function createInitial() {
     hotbar: 'rod',
     jobToday: false,
     collection: {},
+    skill: { fishing: 0 },
     flags: {},
     seenEvents: [],
     log: ['Hari 1: Bapak Ujang bangun. Kolam menunggu. Nasib juga.'],
@@ -46,6 +48,8 @@ export function hasSave() {
 
 export function save() {
   try {
+    const prev = localStorage.getItem(SAVE_KEY);
+    if (prev) localStorage.setItem(BACKUP_KEY, prev);
     localStorage.setItem(SAVE_KEY, JSON.stringify(S));
   } catch {
     // storage bisa penuh / diblokir; pemain diberi tahu sekali lewat main.js
@@ -53,32 +57,41 @@ export function save() {
   }
 }
 
-export function load() {
+function readSave(key) {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return false;
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
     const data = JSON.parse(raw);
-    if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
-    if (data.version !== undefined && (!Number.isFinite(data.version) || data.version > SAVE_VERSION)) return false;
-    // validasi minimal: tolak save korup sebelum merusak UI
-    if (data.day !== undefined && (!Number.isFinite(data.day) || data.day < 1)) return false;
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+    if (data.version !== undefined && (!Number.isFinite(data.version) || data.version > SAVE_VERSION)) return null;
+    if (data.day !== undefined && (!Number.isFinite(data.day) || data.day < 1)) return null;
     for (const k of ['money', 'energy', 'relationship', 'debt', 'pancingan', 'clock']) {
-      if (data[k] !== undefined && !Number.isFinite(data[k])) return false;
+      if (data[k] !== undefined && !Number.isFinite(data[k])) return null;
     }
-    if (data.seenEvents !== undefined && !Array.isArray(data.seenEvents)) return false;
-    if (data.log !== undefined && !Array.isArray(data.log)) return false;
-    if (data.items !== undefined && (typeof data.items !== 'object' || data.items === null)) return false;
-    if (data.player !== undefined && (typeof data.player !== 'object' || data.player === null)) return false;
+    if (data.seenEvents !== undefined && !Array.isArray(data.seenEvents)) return null;
+    if (data.log !== undefined && !Array.isArray(data.log)) return null;
+    if (data.items !== undefined && (typeof data.items !== 'object' || data.items === null)) return null;
+    if (data.player !== undefined && (typeof data.player !== 'object' || data.player === null)) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+export function load() {
+  // coba save utama, lalu cadangan (kalau file utama korup)
+  for (const key of [SAVE_KEY, BACKUP_KEY]) {
+    const data = readSave(key);
+    if (!data) continue;
     Object.assign(S, createInitial(), data);
     return true;
-  } catch {
-    return false;
   }
+  return false;
 }
 
 export function fmtClock() {
   const h = Math.floor(S.clock / 60) % 24;
-  const m = S.clock % 60;
+  const m = Math.floor(S.clock % 60);
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 

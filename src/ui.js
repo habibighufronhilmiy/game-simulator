@@ -1,6 +1,6 @@
 import { S, hasSave, MAX_DAY, metaEndings } from './state.js';
 import { fmt, ENDINGS } from './data.js';
-import { tr, getLang } from './i18n.js';
+import { tr, getLang, setLang } from './i18n.js';
 import { initHUD, updateHUD, setPrompt, toast } from './hud.js';
 import { initPhone, openPhone, closePhone, isPhoneOpen } from './phone.js';
 import { sfx } from './audio.js';
@@ -153,7 +153,7 @@ export function playChoice(lines, options) {
 
 // ---------- mini-game mancing ----------
 
-export function fishingGame() {
+export function fishingGame(difficulty = 0.3) {
   return new Promise((resolve) => {
     const finish = (success) => {
       mgLayer.classList.remove('open');
@@ -177,8 +177,9 @@ export function fishingGame() {
       sfx.splash();
       const zone = mgLayer.querySelector('.fish-zone');
       const marker = mgLayer.querySelector('.fish-marker');
-      // pancingan lebih bagus = zona lebih lebar
-      const zw = 16 + S.pancingan * 7 + Math.random() * 10;
+      // pancingan lebih bagus = zona lebih lebar; ikan langka = zona lebih sempit; skill menambah sedikit
+      const skillBonus = Math.min(6, (S.skill?.fishing ?? 0) * 0.4);
+      const zw = Math.max(10, 16 + S.pancingan * 7 + Math.random() * 10 - difficulty * 7 + skillBonus);
       const zx = Math.random() * (100 - zw);
       zone.style.left = `${zx}%`;
       zone.style.width = `${zw}%`;
@@ -246,7 +247,7 @@ export function fishingGame() {
       let done = false;
       let last = performance.now();
       let retarget = 0;
-      const fishSpeed = 30 - S.pancingan * 6; // pancingan bagus = ikan lebih lambat
+      const fishSpeed = 30 - S.pancingan * 6 + difficulty * 20; // ikan langka lebih lincah
 
       const setHold = (v) => {
         hold = v;
@@ -294,7 +295,7 @@ export function fishingGame() {
         }
         const diff = target - fy;
         fy += Math.sign(diff) * Math.min(Math.abs(diff), fishSpeed * dt);
-        meter = Math.max(0, Math.min(100, meter + (Math.abs(by - fy) < 15 ? 22 : -11) * dt));
+        meter = Math.max(0, Math.min(100, meter + (Math.abs(by - fy) < 15 ? 22 : -11 - difficulty * 6) * dt));
         fishEl.style.top = `${fy}%`;
         playerEl.style.top = `${by}%`;
         meterEl.style.height = `${meter}%`;
@@ -312,7 +313,10 @@ export function fishingGame() {
 
 // ---------- layar awal & ending ----------
 
+let lastOnStart = null;
+
 export function showStart(onStart) {
+  lastOnStart = onStart;
   const collected = metaEndings().length;
   startLayer.classList.add('open');
   startLayer.innerHTML = `
@@ -331,7 +335,12 @@ export function showStart(onStart) {
         'WASD / arrows move · mouse to look · E interact · P phone · Esc pause'
       )}</p>
       <p class="controls-hint">🏆 ${tr('Ending terkumpul', 'Endings found')}: ${collected}/${ENDINGS.length}</p>
+      <button id="start-lang" class="lang-btn">🌐 ${getLang() === 'en' ? 'English' : 'Bahasa Indonesia'}</button>
     </div>`;
+  startLayer.querySelector('#start-lang').addEventListener('click', () => {
+    setLang(getLang() === 'en' ? 'id' : 'en');
+    showStart(lastOnStart);
+  });
   startLayer.querySelector('#start-new').addEventListener('click', () => {
     sfx.click();
     startLayer.classList.remove('open');
@@ -385,6 +394,7 @@ export function openPause({
   musicVol,
   sfxVol,
   bigText,
+  reduceMotion,
   lang,
   onSens,
   onMute,
@@ -392,6 +402,7 @@ export function openPause({
   onMusic,
   onSfx,
   onBigText,
+  onReduceMotion,
   onLang,
   onExport,
   onImport,
@@ -429,6 +440,9 @@ export function openPause({
       <label class="pause-row check">
         <input type="checkbox" id="pause-bigtext" ${bigText ? 'checked' : ''}> ${tr('Teks besar', 'Big text')}
       </label>
+      <label class="pause-row check">
+        <input type="checkbox" id="pause-motion" ${reduceMotion ? 'checked' : ''}> ${tr('Kurangi gerakan', 'Reduce motion')}
+      </label>
       <button id="pause-resume" class="primary">${tr('Lanjut', 'Resume')}</button>
       <div class="pause-actions">
         <button id="pause-menu">${tr('Simpan & Menu', 'Save & Menu')}</button>
@@ -437,6 +451,7 @@ export function openPause({
         <input type="file" id="pause-import-file" accept="application/json,.json" hidden>
       </div>
       <a class="pause-donate" href="https://saweria.co/" target="_blank" rel="noopener">☕ ${tr('Traktir Developer Kopi', 'Buy the dev a coffee')}</a>
+      <a class="pause-donate" href="https://github.com/habibighufronhilmiy/game-simulator/issues" target="_blank" rel="noopener">🐞 ${tr('Lapor bug / saran', 'Report a bug / feedback')}</a>
       <p class="controls-hint">${tr('Game tersimpan otomatis tiap 10 detik.', 'The game autosaves every 10 seconds.')}</p>
     </div>`;
   pauseLayer.querySelector('#pause-quality').value = quality;
@@ -448,6 +463,7 @@ export function openPause({
   pauseLayer.querySelector('#pause-sfx').addEventListener('input', (e) => onSfx(Number(e.target.value)));
   pauseLayer.querySelector('#pause-sound').addEventListener('change', (e) => onMute(!e.target.checked));
   pauseLayer.querySelector('#pause-bigtext').addEventListener('change', (e) => onBigText(e.target.checked));
+  pauseLayer.querySelector('#pause-motion').addEventListener('change', (e) => onReduceMotion(e.target.checked));
   pauseLayer.querySelector('#pause-resume').addEventListener('click', closePause);
   pauseLayer.querySelector('#pause-menu').addEventListener('click', onMenu);
   pauseLayer.querySelector('#pause-export').addEventListener('click', onExport);

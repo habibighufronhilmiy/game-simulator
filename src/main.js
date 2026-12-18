@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import './style.css';
-import { buildWorld, updateWorld } from './world.js';
+import { buildWorld, updateWorld, setDulVisit } from './world.js';
 import { Player } from './player.js';
 import {
   S,
@@ -20,7 +20,7 @@ import {
 } from './state.js';
 import { EVENTS, fmt } from './data.js';
 import * as ui from './ui.js';
-import { isMuted, setMuted, sfx, startAmbience, stopAmbience, getVolumes, setVolume } from './audio.js';
+import { isMuted, setMuted, sfx, startAmbience, stopAmbience, getVolumes, setVolume, setMood } from './audio.js';
 import { ViewModel } from './viewmodel.js';
 import { tr, getLang, setLang } from './i18n.js';
 
@@ -41,6 +41,8 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
 renderer.domElement.style.touchAction = 'none';
 app.appendChild(renderer.domElement);
 
@@ -97,6 +99,22 @@ function applyBigText(v) {
 }
 applyBigText(bigText);
 
+// kurangi gerakan (head-bob & getar kamera)
+let reduceMotion = false;
+try {
+  reduceMotion = localStorage.getItem('ss-reduce-motion') === '1';
+} catch {
+  /* storage diblokir */
+}
+function applyReduceMotion(v) {
+  reduceMotion = v;
+  try {
+    localStorage.setItem('ss-reduce-motion', v ? '1' : '0');
+  } catch {
+    /* storage diblokir */
+  }
+}
+
 addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
@@ -114,6 +132,9 @@ let warnedStorage = false;
 let stepT = 0;
 let padInteract = false;
 let padPause = false;
+let perfFrames = 0;
+let perfTime = 0;
+let autoLowered = false;
 const keys = {};
 
 // kamera FPP
@@ -132,6 +153,7 @@ const PITCH_MAX = 0.75;
 let shakeT = 0;
 let shakeMag = 1;
 function shake(mag = 1) {
+  if (reduceMotion) return;
   shakeT = 0.35;
   shakeMag = mag;
 }
@@ -235,6 +257,7 @@ function openPause() {
     musicVol: vols.music,
     sfxVol: vols.sfx,
     bigText,
+    reduceMotion,
     lang: getLang(),
     onSens: (v) => {
       sens = v;
@@ -249,6 +272,7 @@ function openPause() {
     onMusic: (v) => setVolume('music', v),
     onSfx: (v) => setVolume('sfx', v),
     onBigText: (v) => applyBigText(v),
+    onReduceMotion: (v) => applyReduceMotion(v),
     onLang: (l) => {
       setLang(l);
       ui.closePause();
@@ -409,12 +433,13 @@ async function mancingFlow() {
   }
   advanceTime(30);
   S.energy -= 10;
-  const success = await ui.fishingGame();
+  const fish = pickFish();
+  const success = await ui.fishingGame(fish.difficulty ?? 0.3);
   if (success) {
-    const fish = pickFish();
     const value = fishValue(fish);
     S.money += value;
     S.collection[fish.name] = (S.collection[fish.name] || 0) + 1;
+    S.skill.fishing = (S.skill.fishing || 0) + 1;
     sfx.coin();
     ui.floatText(`+Rp ${fmt(value)}`);
     shake(0.6);
@@ -506,19 +531,33 @@ async function daduFlow() {
     return;
   }
   const pick = await ui.playChoice(
-    [{ who: 'Mang Ocit', text: 'Pilih: gede atawa kecil?', en: 'Pick: big or small?' }],
-    [{ label: tr('Gede (4-6)', 'Big (4-6)') }, { label: tr('Kecil (1-3)', 'Small (1-3)') }, { label: tr('Batal', 'Cancel') }]
+    [{ who: 'Mang Ocit', text: 'Pilih: gede, kecil, atawa tebak angka?', en: 'Pick: big, small, or guess the exact number?' }],
+    [
+      { label: tr('Gede (4-6)', 'Big (4-6)') },
+      { label: tr('Kecil (1-3)', 'Small (1-3)') },
+      { label: tr('Tebak angka (5x)', 'Exact number (5x)') },
+      { label: tr('Batal', 'Cancel') },
+    ]
   );
-  if (pick === 2) return;
+  if (pick === 3) return;
+  let exact = null;
+  if (pick === 2) {
+    const n = await ui.playChoice(
+      [{ who: 'Mang Ocit', text: 'Angka sabaraha?', en: 'Which number?' }],
+      [1, 2, 3, 4, 5, 6].map((n) => ({ label: String(n) }))
+    );
+    exact = n + 1;
+  }
   const roll = 1 + Math.floor(Math.random() * 6);
   const faces = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
-  const win = pick === 0 ? roll >= 4 : roll <= 3;
+  const win = exact !== null ? roll === exact : pick === 0 ? roll >= 4 : roll <= 3;
+  const payout = exact !== null ? bet * 5 : Math.round(bet * 1.8);
   S.money -= bet;
-  if (win) S.money += Math.round(bet * 1.8);
+  if (win) S.money += payout;
   advanceTime(20);
   if (win) {
     sfx.coin();
-    ui.floatText(`+Rp ${fmt(Math.round(bet * 1.8))}`);
+    ui.floatText(`+Rp ${fmt(payout)}`);
     shake(1.2);
   } else {
     sfx.lose();
@@ -529,8 +568,8 @@ async function daduFlow() {
     { who: 'Mang Ocit', text: `Dadu: ${faces[roll - 1]} (${roll})`, en: `Die: ${faces[roll - 1]} (${roll})` },
     {
       who: 'Mang Ocit',
-      text: win ? `Hoki euy! Menang Rp ${fmt(Math.round(bet * 1.8))}.` : `Kalah Rp ${fmt(bet)}. Hmm... sayang atuh.`,
-      en: win ? `Lucky! You won Rp ${fmt(Math.round(bet * 1.8))}.` : `You lost Rp ${fmt(bet)}. Hmm... too bad.`,
+      text: win ? `Hoki euy! Menang Rp ${fmt(payout)}.` : `Kalah Rp ${fmt(bet)}. Hmm... sayang atuh.`,
+      en: win ? `Lucky! You won Rp ${fmt(payout)}.` : `You lost Rp ${fmt(bet)}. Hmm... too bad.`,
     },
   ]);
 }
@@ -583,6 +622,9 @@ async function playEvent(ev) {
   const choice = (ev.choices.filter((c) => !c.cond || c.cond(S)))[idx];
   if (!choice) return;
   applyEffect(choice.effect);
+  // ditandai setelah efek: kalau tab ditutup saat dialog susulan, efek tidak bisa dobel
+  if (!S.seenEvents.includes(ev.id)) S.seenEvents.push(ev.id);
+  save();
   if (choice.after) await ui.playDialog(choice.after);
 }
 
@@ -593,8 +635,7 @@ async function maybeEvent() {
   eventBusy = true;
   try {
     await playEvent(ev);
-    // ditandai setelah selesai: kalau tab ditutup di tengah event, event bisa diulang
-    S.seenEvents.push(ev.id);
+    if (!S.seenEvents.includes(ev.id)) S.seenEvents.push(ev.id);
   } finally {
     eventBusy = false;
     save();
@@ -684,6 +725,8 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
 
   const canMove = started && !ended && !ui.isBusy();
+  // jam dunia berjalan sendiri (3 menit game per detik nyata)
+  if (canMove) advanceTime(dt * 3);
   let fwd = 0;
   let strafe = 0;
   if (canMove) {
@@ -736,7 +779,7 @@ function animate() {
   S.player.z = p.z;
   S.player.yaw = yaw;
   const moving = len > 0.1;
-  const bob = moving ? Math.sin(performance.now() * 0.012) * 0.035 : 0;
+  const bob = moving && !reduceMotion ? Math.sin(performance.now() * 0.012) * 0.035 : 0;
   camera.position.set(p.x, 1.58 + bob, p.z);
   camera.rotation.y = yaw;
   camera.rotation.x = pitch;
@@ -773,7 +816,24 @@ function animate() {
     if (end) finish(end);
   }
 
+  if (started && !ended) {
+    perfFrames++;
+    perfTime += dt;
+    if (perfTime >= 4) {
+      const fps = perfFrames / perfTime;
+      if (fps < 38 && quality === 'high' && !autoLowered) {
+        autoLowered = true;
+        applyQuality('low');
+        ui.toast(tr('Grafis diturunkan otomatis supaya lancar.', 'Graphics lowered automatically for smoother play.'));
+      }
+      perfFrames = 0;
+      perfTime = 0;
+    }
+  }
+
   updateWorld(dt, S.clock);
+  setDulVisit(S.day >= 12);
+  setMood(S.clock >= 18 * 60 || S.clock < 6 * 60 ? 'night' : 'day');
   if (storageError && !warnedStorage) {
     warnedStorage = true;
     ui.toast(tr('Penyimpanan browser diblokir: progres tidak tersimpan.', 'Browser storage is blocked: progress will not be saved.'));

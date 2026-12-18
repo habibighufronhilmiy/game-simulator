@@ -38,12 +38,14 @@ Di HP: joystick kiri bawah untuk jalan, geser layar untuk melihat sekeliling, to
 - Hotbar 1–4 (HP, pancing, kopi, uang) yang benar-benar tampil di tangan.
 - Aktivitas: mancing (mini-game 2 fase: timing + tarik ikan), judi dadu & slot, kopi, kerja harian di pasar, tidur.
 - Ekonomi: uang, energi, hubungan dengan Teteh, utang pinjol, kiriman TKI tiap 7 hari.
-- 17+ event cerita + pilihan, tutorial hari pertama, hint harian, 5 ending, koleksi ikan.
+- Jam dunia berjalan sendiri (3 menit game per detik), pencahayaan pagi–siang–sore–malam.
+- 20+ event cerita + pilihan, tutorial hari pertama, hint harian, 5 ending, koleksi ikan, skill mancing.
 - Musik latar & ambience prosedural (WebAudio), efek suara, getar kamera, angka uang melayang.
-- Menu jeda (Esc): sensitivitas, kualitas grafis, bahasa (ID/EN), volume musik & efek, teks besar, ekspor/impor save, kembali ke menu.
+- Menu jeda (Esc): sensitivitas, kualitas grafis, bahasa (ID/EN), volume musik & efek, teks besar, kurangi gerakan, ekspor/impor save, kembali ke menu.
 - Dua bahasa: Indonesia dan Inggris (teks cerita & UI).
 - Dukungan gamepad (stik kiri jalan, stik kanan lihat, A interaksi, Start jeda).
-- PWA: bisa di-install di HP (manifest + service worker + ikon).
+- PWA: bisa di-install di HP (manifest + service worker + ikon) dan otomatis deploy ke GitHub Pages.
+- Save utama + cadangan otomatis (kalau file utama korup, cadangan dipakai).
 - Autosave di localStorage tiap 10 detik dan setiap ganti hari.
 
 ## Publish ke Play Store
@@ -89,9 +91,11 @@ src/
   style.css
 tests/
   state.test.js
+  i18n.test.js
   browser.smoke.mjs
 docs/
   PLAYSTORE.md
+  AUDIT-V2.md
   screenshots/
 ```
 

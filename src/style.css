@@ -29,6 +29,16 @@ canvas {
   display: block;
 }
 
+/* vignette sinematik tipis */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(10, 8, 5, 0.38) 100%);
+  z-index: 4;
+}
+
 #app {
   position: fixed;
   inset: 0;
@@ -821,6 +831,23 @@ button.primary {
 .controls-hint {
   color: #8a7f70;
   font-size: 12px;
+}
+
+.lang-btn {
+  margin-top: 10px;
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 99px;
+  padding: 6px 14px;
+  font-size: 12px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.lang-btn:hover {
+  color: var(--accent);
+  border-color: var(--accent);
 }
 
 .ending-card {

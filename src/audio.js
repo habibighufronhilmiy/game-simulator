@@ -99,6 +99,11 @@ export const sfx = {
 const PENTA = [261.63, 293.66, 329.63, 392.0, 440.0];
 let ambienceOn = false;
 let ambTimer = null;
+let mood = 'day';
+
+export function setMood(m) {
+  mood = m === 'night' ? 'night' : 'day';
+}
 
 function bird() {
   const f = 1800 + Math.random() * 900;
@@ -106,13 +111,24 @@ function bird() {
   setTimeout(() => tone({ freq: f + 250, dur: 0.09, type: 'sine', gain: 0.018, slide: -150, bus: 'music' }), 110);
 }
 
+function cricket() {
+  for (let i = 0; i < 3; i++) {
+    setTimeout(() => tone({ freq: 4200, dur: 0.025, type: 'sine', gain: 0.006, bus: 'music' }), i * 80);
+  }
+}
+
 function scheduleAmbience() {
   if (!ambienceOn) return;
   if (!muted) {
-    const base = PENTA[Math.floor(Math.random() * PENTA.length)] / 2;
-    tone({ freq: base, dur: 3.2, type: 'sine', gain: 0.02, bus: 'music' });
+    const night = mood === 'night';
+    const base = PENTA[Math.floor(Math.random() * PENTA.length)] / (night ? 4 : 2);
+    tone({ freq: base, dur: 3.2, type: 'sine', gain: night ? 0.015 : 0.02, bus: 'music' });
     setTimeout(() => tone({ freq: base * 1.5, dur: 2.4, type: 'sine', gain: 0.012, bus: 'music' }), 700);
-    if (Math.random() < 0.4) setTimeout(bird, 1200 + Math.random() * 1500);
+    if (night) {
+      if (Math.random() < 0.6) setTimeout(cricket, 1000 + Math.random() * 2000);
+    } else if (Math.random() < 0.4) {
+      setTimeout(bird, 1200 + Math.random() * 1500);
+    }
   }
   ambTimer = setTimeout(scheduleAmbience, 4000 + Math.random() * 3500);
 }
