@@ -17,6 +17,8 @@ import {
   applyEffect,
   storageError,
   recordEnding,
+  normalizeSave,
+  SAVE_KEY,
 } from './state.js';
 import { EVENTS, fmt } from './data.js';
 import * as ui from './ui.js';
@@ -296,17 +298,26 @@ function exportSave() {
 }
 
 function importSave(text) {
+  let data = null;
   try {
-    const data = JSON.parse(text);
-    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('bukan save');
-    localStorage.setItem('sunda-simulator-v1', JSON.stringify(data));
-    ui.closePause();
-    started = false;
-    startGame(true);
-    ui.toast(tr('Save berhasil diimpor.', 'Save imported.'));
+    data = normalizeSave(JSON.parse(text));
   } catch {
-    ui.toast(tr('File save tidak valid.', 'Invalid save file.'));
+    data = null;
   }
+  if (!data) {
+    ui.toast(tr('File save tidak valid.', 'Invalid save file.'));
+    return;
+  }
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+  } catch {
+    ui.toast(tr('Gagal menyimpan save.', 'Failed to store save.'));
+    return;
+  }
+  ui.closePause();
+  started = false;
+  startGame(true);
+  ui.toast(tr('Save berhasil diimpor.', 'Save imported.'));
 }
 
 function returnToMenu() {
@@ -443,7 +454,7 @@ async function mancingFlow() {
     sfx.coin();
     ui.floatText(`+Rp ${fmt(value)}`);
     shake(0.6);
-    ui.toast(`Dapat ${fish.name}! +Rp ${fmt(value)}`);
+    ui.toast(tr(`Dapat ${fish.name}! +Rp ${fmt(value)}`, `Caught a ${fish.nameEn}! +Rp ${fmt(value)}`));
     await ui.playDialog([
       {
         who: '',
@@ -690,6 +701,7 @@ document.addEventListener('visibilitychange', () => {
 // ---------- loop ----------
 
 const clock = new THREE.Clock();
+let boot = document.getElementById('boot');
 
 function updateNear() {
   if (!started || ended || ui.isBusy()) {
@@ -712,7 +724,9 @@ function updateNear() {
 function updateHint() {
   let hint = '';
   if (started && !ended) {
-    if (S.energy < 20) hint = tr('Bapak lelah: tidur di rumah atau nyetel kopi di warung', 'Bapak is tired: sleep at home or get coffee at the stall');
+    if (S.relationship <= 20) hint = tr('Teteh hampir menyerah — perbaiki hubungan', 'Teteh is almost giving up — mend the relationship');
+    else if (S.debt - S.money >= 400000) hint = tr('Utang hampir menghancurkan keluarga!', 'Debt is about to destroy the family!');
+    else if (S.energy < 20) hint = tr('Bapak lelah: tidur di rumah atau nyetel kopi di warung', 'Bapak is tired: sleep at home or get coffee at the stall');
     else if (S.clock >= 22 * 60) hint = tr('Hari hampir malam — tidur di rumah', 'It is getting late — sleep at home');
     else if (S.debt > 0) hint = tr(`Utang pinjol Rp ${fmt(S.debt)} — bayar sebelum jatuh tempo`, `Loan debt Rp ${fmt(S.debt)} — pay before it is due`);
     else if (S.day === 1) hint = tr('Coba mancing di kolam 🎣', 'Try fishing at the pond 🎣');
@@ -840,6 +854,10 @@ function animate() {
   }
   ui.updateHUD();
   renderer.render(scene, camera);
+  if (boot) {
+    boot.remove();
+    boot = null;
+  }
 }
 
 animate();

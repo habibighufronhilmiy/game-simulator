@@ -103,6 +103,7 @@ export const EVENTS = [
       {
         label: 'Kirim Rp 50.000 buat Dul.',
         labelEn: 'Send Rp 50,000 to Dul.',
+        cond: (s) => s.money >= 50000,
         effect: { money: -50000, rel: 8, log: 'Bapak mengirim uang kitab untuk Dul.' },
         after: [
           {
@@ -134,6 +135,7 @@ export const EVENTS = [
       {
         label: 'Ikut, sekali ini aja. (Rp 50.000)',
         labelEn: 'Join, just this once. (Rp 50,000)',
+        cond: (s) => s.money >= 50000,
         effect: { money: -50000, rel: -5, log: 'Bapak ikut judi bandar kota dan kalah.' },
         after: [
           {
@@ -209,6 +211,7 @@ export const EVENTS = [
       {
         label: 'Bayar klinik Rp 100.000.',
         labelEn: 'Pay the clinic, Rp 100,000.',
+        cond: (s) => s.money >= 100000,
         effect: { money: -100000, rel: 12, log: 'Bapak membayar klinik Dul.' },
         after: [
           {
@@ -615,7 +618,7 @@ export const ENDINGS = [
     emoji: '👑',
     title: 'Sultan Kampung',
     titleEn: 'Village Sultan',
-    cond: (s) => s.money >= 1000000 && (s.items.renov || s.items.mobil),
+    cond: (s) => s.money - s.debt >= 1000000 && (s.items.renov || s.items.mobil),
     text: () => 'Rumah sudah dipugar, warung Mang Ocit akhirnya kalah ramai sama halaman rumah Bapak. Orang kampung manggil "Aa Sultan", padahal aslinya cuma rajin mancing dan sempat beruntung.',
     textEn: () => 'The house is renovated, and Mang Ocit\'s warung is finally quieter than Bapak\'s yard. The village calls him "Aa Sultan", though he is really just a lucky fisherman.',
   },
@@ -658,8 +661,8 @@ export function chatMessages(s) {
   if (s.debt > 0)
     msgs.push({
       from: 'Pinjol 💸',
-      text: `Pinjaman Rp ${fmt(s.debt)} jatuh tempo hari ${s.debtDueDay}. Bunga 0,5% per hari.`,
-      textEn: `Loan of Rp ${fmt(s.debt)} is due on day ${s.debtDueDay}. 0.5% interest per day.`,
+      text: `Pinjaman Rp ${fmt(s.debt)} jatuh tempo hari ${s.debtDueDay}. Bunga 20% di muka + 10% per malam.`,
+      textEn: `Loan of Rp ${fmt(s.debt)} is due on day ${s.debtDueDay}. 20% upfront + 10% per night interest.`,
       day: s.day,
     });
   if (s.day >= 7)

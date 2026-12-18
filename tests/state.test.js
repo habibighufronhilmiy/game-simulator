@@ -12,6 +12,7 @@ import {
   sleep,
   save,
   load,
+  SAVE_KEY,
 } from '../src/state.js';
 import { FISH, EVENTS, ENDINGS } from '../src/data.js';
 
@@ -54,6 +55,13 @@ describe('ekonomi', () => {
     payDebt(100000);
     expect(S.debt).toBe(20000);
     expect(S.money).toBe(150000);
+  });
+
+  it('plafon pinjaman membatasi pinjol', () => {
+    expect(borrow(100000)).toBe('ok');
+    expect(borrow(100000)).toBe('ok');
+    expect(borrow(100000)).toBe('cap');
+    expect(S.debt).toBeLessThanOrEqual(300000);
   });
 
   it('relationship dibatasi 0..100', () => {
@@ -115,10 +123,30 @@ describe('simpan/muat', () => {
     expect(S.day).toBe(4);
   });
 
-  it('menolak save korup atau versi masa depan', () => {
-    localStorage.setItem('sunda-simulator-v1', JSON.stringify({ day: 'x' }));
-    expect(load()).toBe(false);
-    localStorage.setItem('sunda-simulator-v1', JSON.stringify({ version: 999 }));
+  it('menormalkan save korup dengan default, bukan error', () => {
+    localStorage.setItem(
+      SAVE_KEY,
+      JSON.stringify({ day: 'x', money: -500, flags: null, skill: null, collection: null, player: { x: 3 } })
+    );
+    expect(load()).toBe(true);
+    expect(S.day).toBe(1);
+    expect(S.money).toBe(0);
+    expect(S.flags).toEqual({});
+    expect(S.skill.fishing).toBe(0);
+    expect(S.collection).toEqual({});
+    expect(S.player.x).toBe(3);
+    expect(S.player.yaw).toBe(0);
+  });
+
+  it('save dari versi lebih baru dinormalkan, bukan ditolak diam-diam', () => {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 999, day: 3 }));
+    expect(load()).toBe(true);
+    expect(S.day).toBe(3);
+    expect(S.version).toBe(1);
+  });
+
+  it('JSON yang bukan save tetap ditolak', () => {
+    localStorage.setItem(SAVE_KEY, 'bukan json');
     expect(load()).toBe(false);
   });
 });
@@ -148,5 +176,34 @@ describe('konten', () => {
       expect(typeof e.cond).toBe('function');
       expect(() => e.text(S)).not.toThrow();
     }
+  });
+
+  it('semua efek pilihan event aman (uang/utang tidak negatif, hubungan 0..100)', () => {
+    for (const e of EVENTS) {
+      for (const c of e.choices ?? []) {
+        newGame();
+        if (c.cond && !c.cond(S)) continue;
+        applyEffect(c.effect);
+        expect(S.money, `${e.id}: uang`).toBeGreaterThanOrEqual(0);
+        expect(S.debt, `${e.id}: utang`).toBeGreaterThanOrEqual(0);
+        expect(S.relationship, `${e.id}: hubungan`).toBeGreaterThanOrEqual(0);
+        expect(S.relationship, `${e.id}: hubungan`).toBeLessThanOrEqual(100);
+      }
+    }
+  });
+});
+
+describe('setiap ending bisa dicapai', () => {
+  const cases = [
+    ['hancur', () => { S.relationship = 0; }],
+    ['sadar', () => { S.flags.sadar = true; S.relationship = 70; }],
+    ['sultan', () => { S.money = 2000000; S.items.renov = true; }],
+    ['penebus', () => { S.flags.rumahJaminanLunas = true; S.relationship = 60; }],
+    ['biasa', () => { S.day = MAX_DAY + 1; }],
+  ];
+  it.each(cases)('ending %s', (id, setup) => {
+    newGame();
+    setup();
+    expect(checkEnding(true)?.id).toBe(id);
   });
 });

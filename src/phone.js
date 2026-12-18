@@ -1,5 +1,5 @@
 import { chatMessages, SHOP, SLOT_SYMBOLS, fmt, FISH } from './data.js';
-import { S, buyItem, buyPancingan, borrow, payDebt, fmtClock } from './state.js';
+import { S, buyItem, buyPancingan, borrow, payDebt, fmtClock, LOAN_CAP } from './state.js';
 import { updateHUD, toast, floatText } from './hud.js';
 import { sfx } from './audio.js';
 import { tr } from './i18n.js';
@@ -240,6 +240,9 @@ async function spinSlot(bet) {
     reels.forEach((r) => (r.textContent = SLOT_SYMBOLS[Math.floor(Math.random() * SLOT_SYMBOLS.length)]));
     await wait(60 + t * 15);
     if (!document.body.contains(reels[0])) {
+      // HP ditutup di tengah putaran: kembalikan taruhan
+      S.money += bet;
+      updateHUD();
       slotBusy = false;
       return;
     }
@@ -270,6 +273,7 @@ function renderBank() {
       <div>${tr('Saldo', 'Balance')}</div>
       <h2>Rp ${fmt(S.money)}</h2>
       <div>${tr('Utang pinjol', 'Loan debt')}: <b class="${S.debt ? 'danger' : ''}">Rp ${fmt(S.debt)}</b></div>
+      <small>${tr(`Plafon pinjaman Rp ${fmt(LOAN_CAP)}`, `Loan cap Rp ${fmt(LOAN_CAP)}`)}</small>
     </div>
     <div class="bank-actions">
       <button data-bank="pinjam">${tr('Pinjam Rp 100.000', 'Borrow Rp 100,000')}<small>${tr('bunga: utang jadi Rp 120.000', 'interest: debt becomes Rp 120,000')}</small></button>
@@ -280,8 +284,12 @@ function renderBank() {
 function bindBank() {
   body.querySelectorAll('[data-bank]').forEach((b) =>
     b.addEventListener('click', () => {
-      if (b.dataset.bank === 'pinjam') borrow(100000);
-      else payDebt(100000);
+      if (b.dataset.bank === 'pinjam') {
+        const res = borrow(100000);
+        if (res === 'cap') toast(tr('Plafon pinjaman sudah penuh.', 'Loan limit reached.'));
+      } else {
+        payDebt(100000);
+      }
       sfx.click();
       updateHUD();
       render('bank');

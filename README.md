@@ -1,6 +1,6 @@
 # Sunda Simulator
 
-Life sim komedi Indonesia: Bapak Ujang pengangguran (mancing & judi), Teteh Rina jadi TKI, Dul mondok di pesantren. 14 hari, pilihan sendiri, 4 ending.
+Life sim komedi Indonesia: Bapak Ujang pengangguran (mancing & judi), Teteh Rina jadi TKI, Dul mondok di pesantren. 14 hari, pilihan sendiri, 5 ending.
 
 ## Cara main
 

@@ -1,8 +1,9 @@
 import { ENDINGS, FISH, SHOP } from './data.js';
 
-const SAVE_KEY = 'sunda-simulator-v1';
+export const SAVE_KEY = 'sunda-simulator-v1';
 const BACKUP_KEY = 'sunda-simulator-v1-backup';
 const SAVE_VERSION = 1;
+export const LOAN_CAP = 300000;
 export const MAX_DAY = 14;
 
 // true kalau localStorage diblokir / penuh (pemain diberi tahu di main.js)
@@ -40,7 +41,7 @@ export function newGame() {
 
 export function hasSave() {
   try {
-    return !!localStorage.getItem(SAVE_KEY);
+    return !!(localStorage.getItem(SAVE_KEY) || localStorage.getItem(BACKUP_KEY));
   } catch {
     return false;
   }
@@ -57,22 +58,58 @@ export function save() {
   }
 }
 
+const num = (v, def, min, max) => (Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : def);
+const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : null);
+
+// Bersihkan save dari data korup / versi lama: isi default dan batasi nilai.
+// Dipakai saat load DAN saat impor save.
+export function normalizeSave(raw) {
+  if (!obj(raw)) return null;
+  const base = createInitial();
+  const items = obj(raw.items) ?? {};
+  const player = obj(raw.player) ?? {};
+  const skill = obj(raw.skill) ?? {};
+  const out = {
+    ...base,
+    version: SAVE_VERSION,
+    day: Math.round(num(raw.day, base.day, 1, 999)),
+    clock: num(raw.clock, base.clock, 0, 1439),
+    money: num(raw.money, base.money, 0, 1e9),
+    energy: num(raw.energy, base.energy, 0, 100),
+    relationship: num(raw.relationship, base.relationship, 0, 100),
+    debt: num(raw.debt, 0, 0, 1e9),
+    debtDueDay: Math.round(num(raw.debtDueDay, 0, 0, 999)),
+    pancingan: Math.round(num(raw.pancingan, 0, 0, SHOP.pancingan.length - 1)),
+    items: { motor: !!items.motor, mobil: !!items.mobil, renov: !!items.renov },
+    player: {
+      x: num(player.x, 0, -55, 55),
+      z: num(player.z, 16, -55, 55),
+      yaw: num(player.yaw, 0, -Math.PI * 4, Math.PI * 4),
+    },
+    hotbar: ['phone', 'rod', 'cup', 'money'].includes(raw.hotbar) ? raw.hotbar : 'rod',
+    jobToday: !!raw.jobToday,
+    collection: {},
+    skill: { fishing: Math.round(num(skill.fishing, 0, 0, 100000)) },
+    flags: {},
+    seenEvents: Array.isArray(raw.seenEvents) ? raw.seenEvents.filter((x) => typeof x === 'string') : [],
+    log: Array.isArray(raw.log) ? raw.log.filter((x) => typeof x === 'string').slice(-60) : base.log,
+  };
+  const col = obj(raw.collection) ?? {};
+  for (const [k, v] of Object.entries(col)) {
+    if (Number.isFinite(v)) out.collection[k] = Math.max(0, Math.round(v));
+  }
+  const flags = obj(raw.flags) ?? {};
+  for (const [k, v] of Object.entries(flags)) {
+    if (typeof v === 'boolean') out.flags[k] = v;
+  }
+  return out;
+}
+
 function readSave(key) {
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return null;
-    const data = JSON.parse(raw);
-    if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
-    if (data.version !== undefined && (!Number.isFinite(data.version) || data.version > SAVE_VERSION)) return null;
-    if (data.day !== undefined && (!Number.isFinite(data.day) || data.day < 1)) return null;
-    for (const k of ['money', 'energy', 'relationship', 'debt', 'pancingan', 'clock']) {
-      if (data[k] !== undefined && !Number.isFinite(data[k])) return null;
-    }
-    if (data.seenEvents !== undefined && !Array.isArray(data.seenEvents)) return null;
-    if (data.log !== undefined && !Array.isArray(data.log)) return null;
-    if (data.items !== undefined && (typeof data.items !== 'object' || data.items === null)) return null;
-    if (data.player !== undefined && (typeof data.player !== 'object' || data.player === null)) return null;
-    return data;
+    return normalizeSave(JSON.parse(raw));
   } catch {
     return null;
   }
@@ -83,7 +120,7 @@ export function load() {
   for (const key of [SAVE_KEY, BACKUP_KEY]) {
     const data = readSave(key);
     if (!data) continue;
-    Object.assign(S, createInitial(), data);
+    Object.assign(S, data);
     return true;
   }
   return false;
@@ -147,8 +184,8 @@ export function applyEffect(effect = {}) {
   if (effect.rel) addRel(effect.rel);
   if (effect.energy) S.energy = Math.max(0, Math.min(100, S.energy + effect.energy));
   if (effect.debt) {
-    S.debt += effect.debt;
-    S.debtDueDay = S.day + 5;
+    S.debt = Math.max(0, S.debt + effect.debt);
+    if (effect.debt > 0) S.debtDueDay = S.day + 5;
   }
   if (effect.payDebt) {
     const pay = Math.min(S.money, S.debt);
@@ -193,15 +230,19 @@ export function buyItem(id) {
   if (S.items[id]) return 'sudah';
   if (!spend(item.price)) return 'miskin';
   S.items[id] = true;
+  if (id === 'renov') addRel(10); // Teteh senang rumah dipugar
   log(`Beli ${item.name}.`);
   return 'ok';
 }
 
 export function borrow(amount) {
-  S.debt += Math.round(amount * 1.2);
+  const total = Math.round(amount * 1.2);
+  if (S.debt + total > LOAN_CAP) return 'cap';
+  S.debt += total;
   S.money += amount;
   S.debtDueDay = S.day + 5;
   log(`Pinjam Rp ${amount} dari pinjol. Utang Rp ${S.debt}.`);
+  return 'ok';
 }
 
 export function payDebt(amount) {

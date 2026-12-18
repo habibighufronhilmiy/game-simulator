@@ -16,7 +16,7 @@ export default defineConfig({
         background_color: '#1a1510',
         lang: 'id',
         display: 'standalone',
-        orientation: 'portrait',
+        orientation: 'any',
         start_url: '.',
         scope: '.',
         icons: [
@@ -27,4 +27,12 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    rollupOptions: {
+      output: {
+        // pisahkan three.js supaya bundle game tidak satu file besar
+        manualChunks: { three: ['three'] },
+      },
+    },
+  },
 });
